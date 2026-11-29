@@ -110,6 +110,16 @@ Most docs come from Tessel and still say "Tessel"; the instructions apply to Meg
 - [Reading the app's log](docs/DEBUG-LOG.md)
 - [Why a web app and not native](docs/WHY-WEB-APP.md)
 
+## To-do
+
+The next things to build, in the order they came up. These three go out as version 1.0.2.
+
+- [ ] **Skip does not mark the episode watched.** Pressing skip near the end leaves the episode at "almost done" instead of a tick, so it never counts as watched. It should count as watched once you skip past the end, the same as letting it finish.
+- [ ] **USB storage info.** When a USB drive is opened, show used space, free space and the percentage, like Samsung's own storage screen.
+- [ ] **Episode number in the player.** Show where the episode sits in the season ("5/8") next to the file name in the player's top bar, like Samsung's player.
+
+Ideas for later are in the Roadmap below.
+
 ## Roadmap
 
 Ideas for later. None of these are promised, and the order can change.
