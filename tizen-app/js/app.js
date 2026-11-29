@@ -2703,13 +2703,14 @@
         var ni = stepIndex(+1);
         if (ni < 0) return false;
         var item = state.playlist[ni];
-        /* Leaving an episode for the next one counts as watched once it is
-         * past the watched fraction.  Skip in the last seconds, the Next
-         * button and auto-play all jump away without oncomplete firing, so
-         * the episode used to sit at "almost done" with no tick forever
-         * (Ahmed, 1.0.2). */
-        if (state.playingUri && lastProgress.duration &&
-            lastProgress.time / lastProgress.duration >= WatchHistory.WATCHED_FRACTION)
+        /* Leaving an episode for the next one counts as watched: Skip, the
+         * Next button and auto-play all jump away without oncomplete ever
+         * firing, so the episode used to sit at "almost done" with no tick
+         * forever (Ahmed, 1.0.2).  No percentage is involved — the press is
+         * the decision.  Music keeps the old rule (a track counts when it
+         * plays to the end), so stepping through a music folder does not
+         * tick every song. */
+        if (state.playingUri && !state.playingIsAudio)
             WatchHistory.markWatched(state.playingUri);
         state.playlistIndex = ni;
         if (isAuto) UI.toast(I18n.t('player.upNext', item.title));
