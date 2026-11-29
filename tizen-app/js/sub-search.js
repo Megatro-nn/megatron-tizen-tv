@@ -163,9 +163,12 @@ var SubSearch = (function () {
             var files = s.unpack_files;
             if (files && files.length) {
                 files.forEach(function (f) {
+                    /* 0 means "the pack does not say", not episode zero:
+                     * SubDL marks most single-episode files that way, and
+                     * dropping them would throw away the good results. */
                     if (q.isTv) {
-                        if (f.season != null && +f.season !== q.season) return;
-                        if (f.episode != null && +f.episode !== q.episode) return;
+                        if (+f.season && +f.season !== q.season) return;
+                        if (+f.episode && +f.episode !== q.episode) return;
                     }
                     if (!f.url) return;
                     out.push({
@@ -220,9 +223,10 @@ var SubSearch = (function () {
         var want = normalise(q.title);
         var rows = json.data.filter(function (m) {
             if (!m || !m.movieId) return false;
-            if (m.type && q.isTv && m.type !== 'series') return false;
+            // A show is 'series' in their docs and 'tvseries' in their answer.
+            if (m.type && q.isTv && m.type !== 'series' && m.type !== 'tvseries') return false;
             if (m.type && !q.isTv && m.type !== 'movie') return false;
-            if (q.isTv && m.season != null && +m.season !== q.season) return false;
+            if (q.isTv && +m.season && +m.season !== q.season) return false;
             if (!q.isTv && q.year && m.releaseYear && +m.releaseYear !== q.year) return false;
             var names = [m.title, m.alternateTitle].map(normalise);
             return names.indexOf(want) >= 0;

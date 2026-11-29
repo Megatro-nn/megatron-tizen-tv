@@ -135,6 +135,24 @@ test('a SubDL pack is broken into one candidate per episode file', function () {
     assert.throws(function () { SubSearch.mapSubdl({ status: false, error: 'bad key' }, {}, 'AR'); }, /bad key/);
 });
 
+test('the shapes the live APIs really return', function () {
+    // SubDL marks single-episode files with episode 0, which is "unknown",
+    // not "episode zero" — the file must survive the episode filter.
+    var dl = SubSearch.mapSubdl({ status: true, subtitles: [{
+        release_name: 'Breaking.Bad.S01.1080p', name: 'S01.zip', url: '/subtitle/1-2.zip', language: 'AR',
+        unpack_files: [{ file_n_id: 'f1', name: 'Breaking.Bad.S01E02.srt', season: 0, episode: 0,
+                         language: 'AR', format: 'srt', url: '/subtitle/x/f1?api_key=K' }]
+    }] }, SubSearch.parse('Breaking.Bad.S01E02.mkv'), 'AR');
+    assert.strictEqual(dl.length, 1);
+    assert.strictEqual(dl[0].url, 'https://dl.subdl.com/subtitle/x/f1?api_key=K');
+
+    // SubSource calls a show 'tvseries' in the answer to a series search.
+    var movie = SubSearch.mapSsMovies({ success: true, data: [
+        { movieId: 3, type: 'tvseries', title: 'Breaking Bad', season: 0, releaseYear: 2008 }
+    ] }, SubSearch.parse('Breaking.Bad.S01E02.mkv'));
+    assert.strictEqual(movie && movie.movieId, 3);
+});
+
 test('SubSource: the right show, then its subtitles in the wanted language', function () {
     var q = SubSearch.parse('Show.S02E05.720p.mkv');
     var movies = { success: true, data: [
