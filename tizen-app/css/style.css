@@ -1814,3 +1814,47 @@ html[data-leaving="1"] #view-browse,html[data-leaving="1"] #view-home{background
 /* current time, top right, every screen except the player */
 #global-clock { position: fixed; top: 22px; right: 48px; z-index: 40; margin: 0; pointer-events: none; text-shadow: 0 0 6px rgba(var(--bg-rgb), .9); }
 html[data-view="view-player"] #global-clock { display: none; }
+
+/* ═══ Megatron 1.0.2: USB storage card, episode number ═══════════════ */
+
+/* How full the USB drive is, top-right of a USB folder.  It sits under the
+ * clock (#global-clock, top 22px) and is only drawn when the TV reports a
+ * single external drive. */
+.storage-card {
+    display: none; position: absolute; top: 68px; right: 60px; width: 340px;
+    box-sizing: border-box; padding: 14px 18px 16px; text-align: left;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 14px; box-shadow: var(--shadow);
+}
+.storage-card.on { display: block; }
+.storage-card .sc-top { display: flex; align-items: baseline; gap: 10px; }
+.storage-card .sc-name {
+    font-size: calc(20px * var(--ts, 1)); font-weight: 600; color: var(--fg);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.storage-card .sc-free {
+    margin-left: auto; font-size: calc(17px * var(--ts, 1)); font-weight: 600;
+    color: var(--accent); white-space: nowrap;
+}
+.storage-card .sc-track {
+    margin-top: 11px; height: 7px; border-radius: 4px;
+    background: rgba(128, 128, 128, .3); overflow: hidden;
+}
+.storage-card .sc-fill {
+    height: 100%; width: 0; border-radius: 4px; background: var(--accent);
+    transition: width .25s ease;
+}
+.storage-card .sc-used { margin-top: 8px; font-size: calc(16px * var(--ts, 1)); color: var(--fg-dim); }
+
+/* Episode number and date in the player's top bar, next to the clock. */
+.osd-right { display: flex; align-items: center; gap: 20px; }
+.osd-ep { display: inline-flex; align-items: center; gap: 14px; }
+.osd-ep .ep-num {
+    padding: 6px 18px; border-radius: 999px; background: var(--accent-soft);
+    color: var(--accent); font-weight: 600; font-size: 24px;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.osd-ep .ep-date {
+    color: var(--fg-mute); font-size: 21px;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+}

@@ -493,6 +493,8 @@
   "cache.clear": "Clear poster cache",
   "cache.cleared": "Poster cache cleared",
   "count.items": "items",
+  "storage.free": "{0} free ({1}%)",
+  "storage.usedOf": "{0} used of {1}",
   "info.watched": "Watched",
   "info.watchedPct": "{0}% watched",
   "settings.secAppearance": "Appearance",

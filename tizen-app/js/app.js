@@ -725,6 +725,7 @@
         UI.showView('view-browse'); state.view = 'browse';
         document.getElementById('browse-title').textContent = I18n.t('browse.storage');
         document.getElementById('browse-path').textContent = '/';
+        updateStorage(null);
 
         Browser.listRoots(function (err, roots) {
             var ul = document.getElementById('browse-list');
@@ -773,6 +774,7 @@
         remoteRelist = null;
         document.getElementById('browse-title').textContent = dir.name || I18n.t('browse.folder');
         document.getElementById('browse-path').textContent = dir.fullPath;
+        updateStorage(dir);
 
         Browser.listDir(dir, function (err, entries) {
             var ul = document.getElementById('browse-list');
@@ -1360,6 +1362,42 @@
     }
 
     /* ── Item count (top-left) and info bar (bottom) ───────────────── */
+    /* ── USB storage card (top-right of a USB folder) ────────────────
+     * Used, free and percent for the drive being browsed, from the numbers
+     * the TV reports (js/storage-info.js).  Hidden on anything that is not
+     * a USB folder, and hidden rather than guessed when the TV won't say. */
+    function updateStorage(dir) {
+        var card = document.getElementById('storage-card');
+        if (!card) return;
+        var onUsb = !!dir && !!(UsbPaths.split(dir.fullPath) ||
+                    /^removable|^usb/i.test(String(dir.name || '')));
+        if (!onUsb) { card.classList.remove('on'); card.classList.add('hidden'); return; }
+        StorageInfo.get(function (info) {
+            if (state.browseDir !== dir) return;   // the user moved on
+            if (!info) { card.classList.remove('on'); card.classList.add('hidden'); return; }
+            var root = state.browseRoot;
+            var pctFree = info.total > 0 ? Math.round(info.free / info.total * 100) : 0;
+            document.getElementById('storage-name').textContent =
+                prettifyRootName(root && root.name ? root.name : 'removable');
+            document.getElementById('storage-free').textContent =
+                I18n.t('storage.free', fmtStorageSize(info.free), pctFree);
+            document.getElementById('storage-used').textContent =
+                I18n.t('storage.usedOf', fmtStorageSize(info.used), fmtStorageSize(info.total));
+            document.getElementById('storage-fill').style.width =
+                Math.max(0, Math.min(100, 100 - pctFree)) + '%';
+            card.classList.remove('hidden');
+            card.classList.add('on');
+        });
+    }
+    /* 834.81 GB — two decimals, the way Samsung's storage screen writes it. */
+    function fmtStorageSize(bytes) {
+        var b = Number(bytes) || 0;
+        if (b >= 1099511627776) return (b / 1099511627776).toFixed(2) + ' TB';
+        if (b >= 1073741824)    return (b / 1073741824).toFixed(2) + ' GB';
+        if (b >= 1048576)       return (b / 1048576).toFixed(1) + ' MB';
+        return Browser.humanSize(b);
+    }
+
     function updateBrowseCount(entries) {
         var el = document.getElementById('browse-count');
         if (!el) return;
@@ -2384,6 +2422,7 @@
         }
 
         document.getElementById('osd-title').textContent = title || uri;
+        updateOsdEpisode();
         var isAudio = FileTypes.kind(title || '') === 'audio' ||
                       FileTypes.kind(String(uri).split('?')[0]) === 'audio';
         document.getElementById('audio-card').classList.toggle('hidden', !isAudio);
@@ -2664,6 +2703,14 @@
         var ni = stepIndex(+1);
         if (ni < 0) return false;
         var item = state.playlist[ni];
+        /* Leaving an episode for the next one counts as watched once it is
+         * past the watched fraction.  Skip in the last seconds, the Next
+         * button and auto-play all jump away without oncomplete firing, so
+         * the episode used to sit at "almost done" with no tick forever
+         * (Ahmed, 1.0.2). */
+        if (state.playingUri && lastProgress.duration &&
+            lastProgress.time / lastProgress.duration >= WatchHistory.WATCHED_FRACTION)
+            WatchHistory.markWatched(state.playingUri);
         state.playlistIndex = ni;
         if (isAuto) UI.toast(I18n.t('player.upNext', item.title));
         playUri(item.uri, item.title, { subtitles: item.subtitles || [], file: item.file || null, tagSrc: item.tagSrc || null,
@@ -3947,6 +3994,31 @@
         updateProgress(lastProgress.time, lastProgress.duration);
         UI.toast(I18n.t('toast.timeMode', I18n.t(TIME_KEYS[next])));
         flashOSD();
+    }
+
+    /* Episode number and date in the top bar: where the file sits in the
+     * folder it was opened from ("5 / 8"), like Samsung's player, and the
+     * file's date.  Nothing is shown for a file opened on its own. */
+    function updateOsdEpisode() {
+        var box = document.getElementById('osd-ep');
+        if (!box) return;
+        var n = state.playlistIndex, len = state.playlist.length;
+        var item = n >= 0 ? state.playlist[n] : null;
+        var num = (item && len > 1) ? (n + 1) + ' / ' + len : '';
+        var date = (item && item.file && item.file.modified) ? fmtShortDate(item.file.modified) : '';
+        var numEl = document.getElementById('osd-ep-num');
+        var dateEl = document.getElementById('osd-ep-date');
+        numEl.textContent = num;
+        dateEl.textContent = date;
+        numEl.classList.toggle('hidden', !num);
+        dateEl.classList.toggle('hidden', !date);
+        box.classList.toggle('hidden', !num && !date);
+    }
+    /* 06/02/2026 — day first, as Samsung's player shows it. */
+    function fmtShortDate(d) {
+        if (!d || !d.getFullYear) return '';
+        function p(n) { return n < 10 ? '0' + n : '' + n; }
+        return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear();
     }
 
     /* Clock and "ends at" in the top bar while the controls are up. */

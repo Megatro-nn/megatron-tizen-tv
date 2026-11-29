@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+
+- Skip, Next and auto-play now mark the episode watched when they jump away from one that is past 90 %, so an episode skipped in its last seconds no longer sits at "almost done" with no tick.
+- A storage card in the top right of a USB folder: used, free and percent for the drive, from the numbers the TV reports. Hidden on other folders and when the TV does not report a single external drive.
+- The player's top bar shows the episode's place in the folder ("5 / 8") and the file's date, like Samsung's player.
+
 ## 1.0.1
 
 - Removed the Apple and Mux sample stream buttons from the Play URL screen.

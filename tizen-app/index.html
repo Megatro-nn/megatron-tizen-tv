@@ -152,6 +152,12 @@
     </header>
     <!-- Item count and folder size, top-left corner of a USB folder. -->
     <div class="browse-count" id="browse-count"></div>
+    <!-- How full the USB drive is, top-right, while its folders are open. -->
+    <div class="storage-card hidden" id="storage-card">
+        <div class="sc-top"><span class="sc-name" id="storage-name"></span><span class="sc-free" id="storage-free"></span></div>
+        <div class="sc-track"><div class="sc-fill" id="storage-fill"></div></div>
+        <div class="sc-used" id="storage-used"></div>
+    </div>
 
     <div class="browse-path"  id="browse-path">/</div>
     <!-- Only while a playlist is listed (issue #122). -->
@@ -227,7 +233,10 @@
     <!-- Top bar: title -->
     <div class="osd osd-top hidden" id="osd-top">
         <span id="osd-title" data-i18n="common.loading">Loading…</span>
-        <span class="osd-clock" id="osd-clock"></span>
+        <span class="osd-right">
+            <span class="osd-ep hidden" id="osd-ep"><span class="ep-num" id="osd-ep-num"></span><span class="ep-date" id="osd-ep-date"></span></span>
+            <span class="osd-clock" id="osd-clock"></span>
+        </span>
     </div>
 
     <!-- Center spinner while opening -->
@@ -636,6 +645,7 @@
 <script src="js/i18n.js"></script>
 <script src="js/filetypes.js"></script>
 <script src="js/usb-paths.js"></script>
+<script src="js/storage-info.js"></script>
 <script src="js/text-decode.js"></script>
 <script src="js/playlist.js"></script>
 <script src="js/audio-tags.js"></script>

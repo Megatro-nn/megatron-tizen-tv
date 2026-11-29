@@ -522,6 +522,8 @@
   "cache.clear": "مسح ذاكرة الملصقات",
   "cache.cleared": "تم مسح ذاكرة الملصقات",
   "count.items": "عنصر",
+  "storage.free": "{0} متاح ({1}%)",
+  "storage.usedOf": "{0} مستخدم من {1}",
   "info.watched": "تمت المشاهدة",
   "info.watchedPct": "تمت مشاهدة {0}%",
   "settings.secAppearance": "المظهر",
