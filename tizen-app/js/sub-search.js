@@ -1,0 +1,485 @@
+/* sub-search.js — find a subtitle for the film or episode that is playing,
+ * on SubDL and SubSource, and hand back the file itself.
+ *
+ * Both sites are asked at once with what the file name says: a release name
+ * is the only thing the app knows, and it is also what both APIs match on.
+ * SubDL takes the whole file name (Film.2019.1080p.mkv) and answers with
+ * either single files or a pack; unpack=1 makes it list the files inside a
+ * pack, which is the one that lets an episode be picked straight out.
+ * SubSource works in two steps: a title search for the show or film, then
+ * its subtitles in the wanted language.
+ *
+ * What comes back is a plain list, best first.  The caller decides what to
+ * do with it: one clear match is applied straight away, several are shown
+ * (see SubPick in app.js), none means nothing was found.  "Clear match" is
+ * this file's own rule (see autoPick) and nothing else depends on it.
+ *
+ * The language is one code from Settings (LanguageList's: ar, en, fr …),
+ * translated here into what each site calls it.  A site without a code for
+ * that language is simply not asked, so an Arabic search never comes back
+ * with English files.
+ *
+ * Every call goes through `http`, which the app leaves as XHR and a test
+ * swaps out — the whole point is that the mapping from JSON to a list can
+ * be checked without a network.
+ *
+ * ES5 on purpose, like the rest of the app. */
+
+var SubSearch = (function () {
+    'use strict';
+
+    var SUBDL_API  = 'https://api.subdl.com/api/v1/subtitles';
+    var SUBDL_FILE = 'https://dl.subdl.com';
+    var SS_API     = 'https://api.subsource.net/api/v1';
+
+    /* ── what a file name says ─────────────────────────────────────────── */
+
+    var EXT_RE = /\.(mkv|mp4|avi|mov|m4v|webm|ts|m2ts|mpg|mpeg|wmv|flv|ogv|3gp)$/i;
+    /* Release tags that say nothing about which film it is. */
+    var JUNK_RE = /^(?:\d{3,4}p|\d{3,4}x\d{3,4}|dl|[248]k|uhd|hdr|hdr10|dv|dolby|vision|bluray|blu-ray|brrip|bdrip|bdremux|remux|webrip|web-dl|webdl|web|hdrip|dvdrip|dvd|hdtv|pdtv|x264|x265|h264|h265|hevc|avc|xvid|divx|aac|ac3|eac3|dts|dtshd|truehd|atmos|ddp?5[ .]?1|10bit|8bit|proper|repack|extended|uncut|unrated|remastered|internal|limited|multi|dual|dubbed|subbed|subs?|hardsub|complete|season|s\d{1,2}(?:e\d{1,3})?|e\d{1,3}|ep\d{1,3}|part\d|cd\d|disc\d|sample)$/i;
+
+    /* 'Show.Name.S01E02.1080p.mkv' → { base, title: 'Show Name', season: 1,
+     * episode: 2, isTv: true, year: 0 }.  A film gives isTv: false and the
+     * year when the name carries one. */
+    function parse(name) {
+        var s = String(name || '').split('/').pop();
+        var base = s.replace(EXT_RE, '');
+        var out = { base: base, title: '', year: 0, season: 0, episode: 0, isTv: false };
+        var m = /(?:^|[^a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,3})(?![0-9])/i.exec(base) ||
+                /(?:^|[^a-z0-9])(\d{1,2})x(\d{2,3})(?![0-9])/i.exec(base);
+        var head = base;
+        if (m) {
+            out.isTv = true;
+            out.season = +m[1];
+            out.episode = +m[2];
+            head = base.slice(0, m.index);
+        }
+        // 'Film.2019.1080p' → title 'Film', year 2019.  The year only counts
+        // when it stands alone: 1920x1080 is a picture size, not a year.
+        var parts = head.split(/[ ._-]+/), keep = [];
+        for (var i = 0; i < parts.length; i++) {
+            var p = parts[i];
+            if (!p) continue;
+            if (!out.year && /^(19|20)\d{2}$/.test(p)) { out.year = +p; continue; }
+            if (JUNK_RE.test(p)) continue;
+            keep.push(p);
+        }
+        out.title = keep.join(' ').replace(/\s+/g, ' ').trim();
+        if (!out.title) out.title = base.replace(/[ ._-]+/g, ' ').trim();
+        return out;
+    }
+
+    /* Words that carry no identity: compared away before two release names
+     * are judged to be the same release. */
+    function tokens(s) {
+        return String(s || '')
+            .replace(EXT_RE, '')
+            .toLowerCase()
+            .split(/[^a-z0-9\u0600-\u06ff\u0590-\u05ff]+/)
+            .filter(function (w) { return w && !JUNK_RE.test(w) && !/^(19|20)\d{2}$/.test(w); });
+    }
+    function normalise(s) { return tokens(s).join(''); }
+
+    /* 0…1: how much of the video's name the release name carries.  Sharing
+     * every word is 1 even when the release adds its own tags, which is the
+     * usual case (Film.2019.1080p.WEB-DL vs Film.2019.1080p.BluRay.x264). */
+    function similarity(videoName, release) {
+        var a = tokens(videoName), b = tokens(release);
+        if (!a.length || !b.length) return 0;
+        var seen = {}, hit = 0;
+        a.forEach(function (w) { seen[w] = (seen[w] || 0) + 1; });
+        b.forEach(function (w) {
+            if (seen[w]) { seen[w]--; hit++; }
+        });
+        return hit / Math.max(a.length, 1);
+    }
+
+    /* ── languages ────────────────────────────────────────────────────── */
+
+    /* SubDL's own codes (upper case, two letters, the region ones spelled
+     * out); anything not here is not asked for there. */
+    var SUBDL_LANG = {
+        ar: 'AR', en: 'EN', fr: 'FR', es: 'ES', it: 'IT', de: 'DE', nl: 'NL',
+        pt: 'PT', 'pt-br': 'PT-BR', pl: 'PL', ro: 'RO', cs: 'CZ', sk: 'SK',
+        hu: 'HU', hr: 'HR', sr: 'SR', bg: 'BG', ru: 'RU', uk: 'UA', tr: 'TR',
+        fa: 'FA', zh: 'ZH-HANS', 'zh-cn': 'ZH-HANS', 'zh-tw': 'ZH-HANT',
+        ja: 'JA', ko: 'KO', vi: 'VI', id: 'ID', he: 'HE', el: 'EL', sv: 'SV',
+        da: 'DA', no: 'NO', nb: 'NB', fi: 'FI', th: 'TH', hi: 'HI', bn: 'BN',
+        ms: 'MS', ca: 'CA', et: 'ET', lt: 'LT', lv: 'LV', sl: 'SL', sq: 'SQ',
+        mk: 'MK', bs: 'BS', be: 'BE', ka: 'KA', hy: 'HY', az: 'AZ', kk: 'KK',
+        ur: 'UR', ta: 'TA', te: 'TE', ml: 'ML', kn: 'KN', mr: 'MR', gu: 'GU',
+        pa: 'PA', ne: 'NE', si: 'SI', km: 'KM', lo: 'LO', my: 'MY', mn: 'MN'
+    };
+    /* SubSource names its languages in words (its own API, not ours). */
+    var SS_LANG = {
+        en: 'english', de: 'german', fr: 'french', es: 'spanish', it: 'italian',
+        pt: 'portuguese', 'pt-br': 'portuguese', nl: 'dutch', pl: 'polish',
+        ro: 'romanian', cs: 'czech', sk: 'slovak', hu: 'hungarian', hr: 'croatian',
+        sr: 'serbian', bg: 'bulgarian', ru: 'russian', uk: 'ukrainian',
+        tr: 'turkish', ar: 'arabic', fa: 'farsi_persian', zh: 'chinese_simplified',
+        ja: 'japanese', ko: 'korean', vi: 'vietnamese', id: 'indonesian',
+        he: 'hebrew', el: 'greek', sv: 'swedish', da: 'danish', no: 'norwegian',
+        fi: 'finnish', th: 'thai', hi: 'hindi', bn: 'bengali', ms: 'malay'
+    };
+    /* SubSource answers with the word ('arabic'); back to the code the rest
+     * of the app uses, so one list can hold both sites' results. */
+    var SS_CODE = {};
+    Object.keys(SS_LANG).forEach(function (code) {
+        if (!SS_CODE[SS_LANG[code]]) SS_CODE[SS_LANG[code]] = code;
+    });
+    function langKey(code) { return String(code || '').toLowerCase().replace('_', '-'); }
+    function subdlLang(code) {
+        var k = langKey(code);
+        return SUBDL_LANG[k] || SUBDL_LANG[k.split('-')[0]] || '';
+    }
+    function ssLang(code) {
+        var k = langKey(code);
+        return SS_LANG[k] || SS_LANG[k.split('-')[0]] || '';
+    }
+
+    /* ── SubDL ────────────────────────────────────────────────────────── */
+
+    function subdlUrl(key, q, lang, byTitle) {
+        var url = SUBDL_API + '?api_key=' + encodeURIComponent(key);
+        url += byTitle ? '&film_name=' + encodeURIComponent(q.title)
+                       : '&file_name=' + encodeURIComponent(q.base + '.mkv');
+        if (byTitle && q.year) url += '&year=' + q.year;
+        if (q.isTv) url += '&type=tv&season_number=' + q.season + '&episode_number=' + q.episode;
+        else url += '&type=movie';
+        url += '&languages=' + encodeURIComponent(lang);
+        // unpack=1 lists the files inside a season pack — an episode can be
+        // taken straight out of it instead of the whole pack.
+        url += '&unpack=1&subs_per_page=30&client=custom_integration';
+        return url;
+    }
+
+    /* SubDL's answer → candidates.  Each unpacked file is its own candidate
+     * (that is the whole point of unpack); a pack without the listing falls
+     * back to the zip, which is read by ZipRead after download. */
+    function mapSubdl(json, q, lang) {
+        if (!json || json.status === false) throw new Error((json && json.error) || 'SubDL refused the search');
+        var out = [];
+        (json.subtitles || []).forEach(function (s) {
+            var files = s.unpack_files;
+            if (files && files.length) {
+                files.forEach(function (f) {
+                    if (q.isTv) {
+                        if (f.season != null && +f.season !== q.season) return;
+                        if (f.episode != null && +f.episode !== q.episode) return;
+                    }
+                    if (!f.url) return;
+                    out.push({
+                        provider: 'subdl',
+                        lang: String(f.language || lang || '').toUpperCase(),
+                        release: f.release_name || s.release_name || f.name || '',
+                        name: f.name || '',
+                        ext: String(f.format || 'srt').toLowerCase(),
+                        hi: !!f.hi,
+                        url: SUBDL_FILE + f.url,
+                        pack: false
+                    });
+                });
+                return;
+            }
+            if (!s.url) return;
+            out.push({
+                provider: 'subdl',
+                lang: String(s.language || lang || '').toUpperCase(),
+                release: s.release_name || s.name || '',
+                name: s.name || '',
+                ext: 'srt',
+                hi: !!s.hi,
+                url: SUBDL_FILE + s.url,
+                pack: true
+            });
+        });
+        return out;
+    }
+
+    /* ── SubSource ────────────────────────────────────────────────────── */
+
+    function ssMovieUrl(key, q) {
+        var url = SS_API + '/movies/search?searchType=text&q=' + encodeURIComponent(q.title);
+        url += q.isTv ? '&type=series' : '&type=movie';
+        if (q.isTv && q.season) url += '&season=' + q.season;
+        else if (q.year) url += '&year=' + q.year;
+        return url;
+    }
+    function ssSubsUrl(movieId, langName, q) {
+        var url = SS_API + '/subtitles?movieId=' + encodeURIComponent(movieId) +
+                  '&language=' + encodeURIComponent(langName) + '&limit=100';
+        if (q.isTv) url += '&seasonNumber=' + q.season + '&episodeNumber=' + q.episode;
+        return url;
+    }
+
+    /* The show/film row that is this file's own: same type, same title, and
+     * the year when both say one.  A remake with the same name is not it. */
+    function mapSsMovies(json, q) {
+        if (!json || json.success !== true || !Array.isArray(json.data))
+            throw new Error('SubSource sent an unexpected answer');
+        var want = normalise(q.title);
+        var rows = json.data.filter(function (m) {
+            if (!m || !m.movieId) return false;
+            if (m.type && q.isTv && m.type !== 'series') return false;
+            if (m.type && !q.isTv && m.type !== 'movie') return false;
+            if (q.isTv && m.season != null && +m.season !== q.season) return false;
+            if (!q.isTv && q.year && m.releaseYear && +m.releaseYear !== q.year) return false;
+            var names = [m.title, m.alternateTitle].map(normalise);
+            return names.indexOf(want) >= 0;
+        });
+        // A year that matches beats one that does not, then the first row.
+        if (!q.isTv && q.year) {
+            var exact = rows.filter(function (m) { return String(m.releaseYear) === String(q.year); });
+            if (exact.length) return exact[0];
+        }
+        return rows.length ? rows[0] : null;
+    }
+
+    function mapSsSubs(json, q, lang) {
+        if (!json || json.success !== true || !Array.isArray(json.data))
+            throw new Error('SubSource sent an unexpected answer');
+        var out = [];
+        json.data.forEach(function (s) {
+            var id = s && s.subtitleId;
+            if (!id || !/^\d+$/.test(String(id))) return;
+            var rel = s.releaseInfo;
+            if (Array.isArray(rel)) rel = rel.join(' / ');
+            var own = String(s.language || '').toLowerCase();
+            out.push({
+                provider: 'subsource',
+                id: String(id),
+                lang: String(SS_CODE[own] || (own ? '' : lang) || lang || '').toUpperCase(),
+                release: rel || String(id),
+                name: rel || String(id),
+                ext: 'srt',
+                hi: s.hearingImpaired === true,
+                url: SS_API + '/subtitles/' + id + '/download',
+                pack: true            // SubSource always answers with a zip
+            });
+        });
+        return out;
+    }
+
+    /* ── ranking ──────────────────────────────────────────────────────── */
+
+    function score(list, videoName) {
+        list.forEach(function (c) {
+            c.score = similarity(videoName, c.release || c.name);
+            if (c.hi) c.score -= 0.02;         // hearing-impaired is a last resort
+        });
+        list.sort(function (a, b) {
+            if (b.score !== a.score) return b.score - a.score;
+            return a.provider < b.provider ? -1 : a.provider > b.provider ? 1 : 0;
+        });
+        return list;
+    }
+
+    /* One clear match, or nothing.  Clear means the release name carries
+     * every word of the file's own name and no other candidate comes close:
+     * one such file is the subtitle; two of them are a choice the viewer
+     * makes (dubbed vs original, different rips). */
+    var STRONG = 0.7;
+    function autoPick(list) {
+        var strong = (list || []).filter(function (c) { return c.score >= STRONG; });
+        return strong.length === 1 ? strong[0] : null;
+    }
+
+    /* '[AR] Film.2019.1080p.BluRay · SubDL' — what the picker shows. */
+    function label(c) {
+        var name = String(c.release || c.name || '');
+        if (name.length > 70) name = name.slice(0, 68) + '…';
+        var tag = c.lang ? '[' + c.lang + '] ' : '';
+        var site = c.provider === 'subsource' ? 'SubSource' : 'SubDL';
+        return tag + name + ' · ' + site + (c.hi ? ' · HI' : '');
+    }
+
+    /* ── network ──────────────────────────────────────────────────────── */
+
+    /* Swapped out by the tests.  binary:true gives { bytes }, else { text }. */
+    var http = {
+        get: function (url, opts, cb) {
+            var x;
+            try { x = new XMLHttpRequest(); } catch (e) { cb(e); return; }
+            try {
+                x.open('GET', url, true);
+                x.timeout = 15000;
+                x.responseType = opts && opts.binary ? 'arraybuffer' : 'text';
+                var headers = (opts && opts.headers) || {};
+                Object.keys(headers).forEach(function (h) { x.setRequestHeader(h, headers[h]); });
+                x.onload = function () {
+                    if (x.status < 200 || x.status >= 300) { cb(new Error('HTTP ' + x.status)); return; }
+                    if (opts && opts.binary) cb(null, { bytes: new Uint8Array(x.response) });
+                    else cb(null, { text: x.responseText });
+                };
+                x.onerror  = function () { cb(new Error('network error')); };
+                x.ontimeout = function () { cb(new Error('timed out')); };
+                x.send();
+            } catch (e) { cb(e); }
+        }
+    };
+    function setHttp(h) { http = h; }
+    function getJson(url, opts, cb) {
+        http.get(url, opts, function (err, res) {
+            if (err) { cb(err); return; }
+            var json;
+            try { json = JSON.parse(res.text); }
+            catch (e) { cb(new Error('unreadable answer')); return; }
+            cb(null, json);
+        });
+    }
+    /* Bytes → text.  TextDecode guesses the way it does for sidecar files,
+     * but its guesses stop at the Latin and Cyrillic pages: a windows-1256
+     * Arabic file would come out as mojibake.  When the language asked for
+     * is Arabic, Persian, Urdu or Hebrew and the bytes are not valid UTF-8,
+     * the matching legacy page is forced. */
+    var LEGACY_BY_LANG = { ar: 'windows-1256', fa: 'windows-1256', ur: 'windows-1256', he: 'windows-1255' };
+    function bytesToText(bytes, lang) {
+        var forced = LEGACY_BY_LANG[langKey(lang).split('-')[0]] || '';
+        if (typeof TextDecode !== 'undefined' && TextDecode.decode) {
+            var probe = TextDecode.decode(bytes);
+            var enc = String((probe && probe.encoding) || '').toUpperCase();
+            // Already Unicode: forcing another page would only garble it.
+            if (/^UTF-(8|16LE|16BE)$/.test(enc) && probe.text != null) return probe.text;
+            if (forced) {
+                var r = TextDecode.decode(bytes, forced);
+                if (r && r.text != null) return r.text;
+            }
+            if (probe && probe.text != null) return probe.text;
+        }
+        var s = '';
+        for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+        try { return decodeURIComponent(escape(s)); } catch (e) { return s; }
+    }
+
+    /* ── the two calls the app makes ──────────────────────────────────── */
+
+    /* opts: { name (file name), lang (code), subdlKey, subsourceKey }
+     * cb(err, list, notes) — notes say why a site was skipped or failed, so
+     * the screen can explain an empty list instead of just showing it. */
+    function search(opts, cb) {
+        var q = parse(opts.name);
+        var want = String(opts.lang || '');
+        var notes = [], results = [], pending = 0, finished = false;
+
+        function done() {
+            if (finished || pending > 0) return;
+            finished = true;
+            score(results, opts.name);
+            cb(null, results, notes);
+        }
+        function add(list, provider) {
+            (list || []).forEach(function (c) {
+                // Keep only the language that was asked for; a site that
+                // ignored the filter must not slip another one through.
+                if (want && c.lang && c.lang.toLowerCase() !== want.toLowerCase() &&
+                    c.lang.toLowerCase().indexOf(want.toLowerCase()) !== 0) return;
+                results.push(c);
+            });
+        }
+
+        var dlCode = subdlLang(want), ssCode = ssLang(want);
+        var jobs = [];
+
+        if (!opts.subdlKey) notes.push('subdl:nokey');
+        else if (!dlCode) notes.push('subdl:nolang');
+        else jobs.push(function (next) {
+            getJson(subdlUrl(opts.subdlKey, q, dlCode, false), null, function (err, json) {
+                if (err) { notes.push('subdl:error'); next(); return; }
+                var got;
+                try { got = mapSubdl(json, q, dlCode); }
+                catch (e) { notes.push('subdl:error'); next(); return; }
+                if (got.length) { add(got, 'subdl'); next(); return; }
+                // Nothing for the release name: ask by title instead.
+                getJson(subdlUrl(opts.subdlKey, q, dlCode, true), null, function (err2, json2) {
+                    if (!err2) {
+                        try { add(mapSubdl(json2, q, dlCode), 'subdl'); } catch (e) {}
+                    }
+                    next();
+                });
+            });
+        });
+
+        if (!opts.subsourceKey) notes.push('subsource:nokey');
+        else if (!ssCode) notes.push('subsource:nolang');
+        else jobs.push(function (next) {
+            getJson(ssMovieUrl(opts.subsourceKey, q), { headers: { 'X-API-Key': opts.subsourceKey } },
+                function (err, json) {
+                    if (err) { notes.push('subsource:error'); next(); return; }
+                    var movie;
+                    try { movie = mapSsMovies(json, q); }
+                    catch (e) { notes.push('subsource:error'); next(); return; }
+                    if (!movie) { notes.push('subsource:nomatch'); next(); return; }
+                    getJson(ssSubsUrl(movie.movieId, ssCode, q),
+                        { headers: { 'X-API-Key': opts.subsourceKey } },
+                        function (err2, json2) {
+                            if (err2) { notes.push('subsource:error'); next(); return; }
+                            try { add(mapSsSubs(json2, q, ssCode), 'subsource'); }
+                            catch (e) { notes.push('subsource:error'); }
+                            next();
+                        });
+                });
+        });
+
+        if (!jobs.length) { cb(null, [], notes); return; }
+        pending = jobs.length;
+        jobs.forEach(function (job) {
+            job(function () { pending--; done(); });
+        });
+    }
+
+    /* The file itself.  cb(err, { text, name, ext }) — text is already
+     * decoded and has plain \n line ends, ready to be saved as UTF-8. */
+    function download(c, opts, cb) {
+        var q = parse((opts && opts.name) || '');
+        http.get(c.url, { binary: true, headers: c.provider === 'subsource'
+                ? { 'X-API-Key': (opts && opts.subsourceKey) || '' } : {} },
+            function (err, res) {
+                if (err) { cb(err); return; }
+                var bytes = res.bytes;
+                if (!bytes || !bytes.length) { cb(new Error('empty answer')); return; }
+                var name = c.name, ext = c.ext || 'srt';
+                if (c.pack || (bytes[0] === 0x50 && bytes[1] === 0x4b)) {
+                    var entries;
+                    try { entries = ZipRead.read(bytes); }
+                    catch (e) { cb(e); return; }
+                    // The episode's own file when the pack has one, else the
+                    // best-looking subtitle in it.
+                    var want = null;
+                    if (q.isTv) {
+                        var s = q.season, e = q.episode;
+                        want = function (n) {
+                            var m = /s(\d{1,2})[ ._-]?e(\d{1,3})/i.exec(n) ||
+                                    /(?:^|[^0-9])(\d{1,2})x(\d{2,3})(?![0-9])/.exec(n);
+                            return m ? (+m[1] === s && +m[2] === e) : false;
+                        };
+                    }
+                    var pick = ZipRead.pickSubtitle(entries, want) || ZipRead.pickSubtitle(entries);
+                    if (!pick) { cb(new Error('the pack holds no subtitle file')); return; }
+                    bytes = pick.data;
+                    name = pick.name;
+                    var dot = name.lastIndexOf('.');
+                    ext = dot < 0 ? 'srt' : name.slice(dot + 1).toLowerCase();
+                }
+                var text = bytesToText(bytes, (opts && opts.lang) || '');
+                if (!text || !text.replace(/\s+/g, '')) { cb(new Error('the file is empty')); return; }
+                text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+                if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+                cb(null, { text: text, name: name, ext: ext });
+            });
+    }
+
+    return {
+        parse: parse, tokens: tokens, similarity: similarity,
+        subdlLang: subdlLang, ssLang: ssLang,
+        subdlUrl: subdlUrl, mapSubdl: mapSubdl,
+        ssMovieUrl: ssMovieUrl, ssSubsUrl: ssSubsUrl,
+        mapSsMovies: mapSsMovies, mapSsSubs: mapSsSubs,
+        score: score, autoPick: autoPick, label: label,
+        search: search, download: download,
+        setHttp: setHttp, bytesToText: bytesToText,
+        STRONG: STRONG
+    };
+})();
+
+// Ignored by the Tizen/browser build; lets Node tests drive the module.
+if (typeof module !== 'undefined' && module.exports) module.exports = SubSearch;

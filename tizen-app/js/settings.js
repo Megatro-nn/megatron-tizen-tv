@@ -17,6 +17,13 @@ var Settings = (function () {
         audioLang:        '',          // '' = auto (use file's default), or ISO code
         subtitleLang:     '',          // '' = auto (on by default), 'off' = no subs, or ISO code (first choice)
         subtitleLang2:    '',          // second choice when the first is not there ('' = none)
+        // The language "Find subtitles online" asks for: '' = whatever the
+        // preferred subtitle language above is, or a code from LanguageList.
+        subDownloadLang:  '',
+        // Free API keys for the two subtitle sites.  Empty in the build: the
+        // app ships without keys, and one typed in Settings stays on the TV.
+        subdlKey:         '',
+        subsourceKey:     '',
         repeatMode:       'off',       // 'off' | 'one' | 'all'
         // Play the next file in the folder when one finishes.  On since
         // 1.18 (issue #126): a music player that stops after each song

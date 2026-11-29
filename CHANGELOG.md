@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3
+
+- Find subtitles online: the CC panel has a row that looks the film or episode up on SubDL and SubSource in the language chosen in Settings, and downloads the file into the app's own storage, so it is still there next time the episode is opened. One clear match is applied straight away; anything else is a list to choose from.
+- New Settings: the language to look subtitles up in (default: the preferred subtitle language) and a free API key for each site.
+- Fixed: a song stopped past 90% was marked watched; only a video is now.
+- Fixed: a file that failed to play and was skipped in the background was marked watched.
+- Fixed: the "5 / 8" in the player's top bar counted songs and listed episodes in Recently Played; it now counts the videos of a folder only, and only when a folder is playing.
+
 ## 1.0.2
 
 - Skip, Next and auto-play now mark the episode watched as they move on, whatever the position, so an episode skipped in its last seconds no longer sits at "almost done" with no tick. Music keeps the old rule: a track counts as watched when it plays to the end.

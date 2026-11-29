@@ -23,6 +23,10 @@ Thumbs.db
 *.swp
 
 # ── Secrets / personal data ────────────────────────────────────────
+# A private test build can carry the subtitle sites' free API keys here so
+# they are not typed on a TV remote.  Never committed: the public build
+# ships without keys and each user adds their own in Settings.
+tizen-app/js/sub-keys.json
 *.pem
 *.key
 *.p12

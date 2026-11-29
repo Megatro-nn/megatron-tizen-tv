@@ -1858,3 +1858,19 @@ html[data-view="view-player"] #global-clock { display: none; }
     color: var(--fg-mute); font-size: 21px;
     font-variant-numeric: tabular-nums; white-space: nowrap;
 }
+
+/* ═══ Megatron 1.0.3: subtitles found online ═════════════════════════ */
+
+/* The last row of the CC panel: not a track, the way to get one. */
+#subtitle-tracks li.find-subs {
+    margin-top: 14px; padding-top: 16px;
+    border-top: 1px solid var(--border);
+    color: var(--accent); font-weight: 600;
+}
+#subtitle-tracks li.find-subs::before { content: "↓ "; }
+
+/* The one-line note under the two key fields in Settings. */
+.settings-hint {
+    padding: 4px 24px 16px; color: var(--fg-mute);
+    font-size: calc(17px * var(--ts, 1)); line-height: 1.4;
+}

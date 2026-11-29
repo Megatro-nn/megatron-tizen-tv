@@ -184,6 +184,7 @@
             UI.refreshFocusables();
         });
 
+        wireSubtitleSettings();
         watchPlaylistList();
 
         // Preset URL chips
@@ -427,6 +428,7 @@
             case 'setting-start-screen':  openStartScreenPicker(); break;
             case 'setting-audio-lang':    openLangPicker('audioLang',    I18n.t('settings.audioLang'), LanguageList.forAudio());    break;
             case 'setting-subtitle-lang2': openLangPicker('subtitleLang2', I18n.t('settings.subtitleLang2'), LanguageList.forSubtitle2()); break;
+            case 'setting-sub-download-lang': openLangPicker('subDownloadLang', I18n.t('settings.subDownloadLang'), subLangOptions()); break;
             case 'setting-subtitle-outline':  openSubtitlePicker('subtitleOutline',  I18n.t('settings.subOutline'),  SubtitleStyle.forOutline());  break;
             case 'setting-subtitle-shadow':   openSubtitlePicker('subtitleShadow',   I18n.t('settings.subShadow'),   SubtitleStyle.forShadow());   break;
             case 'setting-subtitle-opacity':  openSubtitlePicker('subtitleOpacity',  I18n.t('settings.subOpacity'),  SubtitleStyle.forOpacity());  break;
@@ -2472,7 +2474,7 @@
                                                        : 'routing through transcode server → ') + openUrl);
                 Player.open(openUrl, {
                     title:     title,
-                    subtitles: opts.subtitles || [],
+                    subtitles: withSavedSubtitle(uri, opts.subtitles || []),
                     file:      opts.file || null,
                     // Where embedded subtitles are read from.  On the direct
                     // route that's the file itself — `uri` would be the
@@ -2699,7 +2701,7 @@
         }
         return -1;
     }
-    function playNext(isAuto) {
+    function playNext(isAuto, opts) {
         var ni = stepIndex(+1);
         if (ni < 0) return false;
         var item = state.playlist[ni];
@@ -2707,10 +2709,11 @@
          * Next button and auto-play all jump away without oncomplete ever
          * firing, so the episode used to sit at "almost done" with no tick
          * forever (Ahmed, 1.0.2).  No percentage is involved — the press is
-         * the decision.  Music keeps the old rule (a track counts when it
-         * plays to the end), so stepping through a music folder does not
-         * tick every song. */
-        if (state.playingUri && !state.playingIsAudio)
+         * the decision.  Two exceptions: music keeps the old rule (a track
+         * counts when it plays to the end, so stepping through a music
+         * folder does not tick every song), and a file that FAILED to play
+         * is never marked — it never played (opts.failed). */
+        if (state.playingUri && !state.playingIsAudio && !(opts && opts.failed))
             WatchHistory.markWatched(state.playingUri);
         state.playlistIndex = ni;
         if (isAuto) UI.toast(I18n.t('player.upNext', item.title));
@@ -2776,7 +2779,8 @@
         // Watched ≥ 90 % counts as seen even if the user stops before the end
         // (markWatched also drops the resume position); anything short of
         // that keeps its position so the file can pick up where it left off.
-        if (lastProgress.duration && lastProgress.time / lastProgress.duration >= WatchHistory.WATCHED_FRACTION)
+        if (!state.playingIsAudio && lastProgress.duration &&
+            lastProgress.time / lastProgress.duration >= WatchHistory.WATCHED_FRACTION)
             WatchHistory.markWatched(state.playingUri);
         else if (lastProgress.time > 0)   // time===0 → playback never started;
             WatchHistory.saveResumePos(state.playingUri, lastProgress.time, lastProgress.duration);
@@ -2833,7 +2837,7 @@
         if (typeof Debug !== 'undefined') Debug.error('background: ' + msg);
         UI.toast(I18n.t('mini.skipped', state.playingTitle));
         state.bgErrors++;
-        if (state.bgErrors < Math.max(1, state.playlist.length) && playNext(true)) return;
+        if (state.bgErrors < Math.max(1, state.playlist.length) && playNext(true, { failed: true })) return;
         stopBackground();
     }
 
@@ -3260,6 +3264,7 @@
         document.getElementById('setting-subtitle-position-value').textContent = SubtitleStyle.nameForPosition(Settings.get('subtitlePosition'));
         document.getElementById('setting-subtitle-bg-value').textContent       = SubtitleStyle.nameForBg(Settings.get('subtitleBg'));
         document.getElementById('setting-subtitle-lang2-value').textContent    = Settings.get('subtitleLang2') ? LanguageList.nameFor(Settings.get('subtitleLang2')) : I18n.t('common.none');
+        document.getElementById('setting-sub-download-lang-value').textContent = Settings.get('subDownloadLang') ? LanguageList.nameFor(Settings.get('subDownloadLang')) : I18n.t('subs.sameAsSubs');
         document.getElementById('setting-subtitle-outline-value').textContent  = SubtitleStyle.nameForOutline(Settings.get('subtitleOutline'));
         document.getElementById('setting-subtitle-shadow-value').textContent   = SubtitleStyle.nameForShadow(Settings.get('subtitleShadow'));
         document.getElementById('setting-subtitle-opacity-value').textContent  = SubtitleStyle.nameForOpacity(Settings.get('subtitleOpacity'));
@@ -4003,9 +4008,21 @@
     function updateOsdEpisode() {
         var box = document.getElementById('osd-ep');
         if (!box) return;
-        var n = state.playlistIndex, len = state.playlist.length;
+        var n = state.playlistIndex;
         var item = n >= 0 ? state.playlist[n] : null;
-        var num = (item && len > 1) ? (n + 1) + ' / ' + len : '';
+        var num = '';
+        /* Only a folder of videos is a season.  Songs in the same folder and
+         * lists that aren't folders (Recently Played, a playlist) would give
+         * a number that means nothing, so they get none. */
+        if (item && state.origin === 'browse') {
+            var at = 0, total = 0;
+            for (var i = 0; i < state.playlist.length; i++) {
+                if (FileTypes.kind(state.playlist[i].title || '') !== 'video') continue;
+                total++;
+                if (i === n) at = total;
+            }
+            if (at && total > 1) num = at + ' / ' + total;
+        }
         var date = (item && item.file && item.file.modified) ? fmtShortDate(item.file.modified) : '';
         var numEl = document.getElementById('osd-ep-num');
         var dateEl = document.getElementById('osd-ep-date');
@@ -4168,6 +4185,17 @@
             });
             sUL.appendChild(li);
         });
+        /* Not every film comes with a subtitle file.  This row asks the two
+         * sites for one in the language chosen in Settings. */
+        var findLi = document.createElement('li');
+        findLi.className = 'find-subs';
+        findLi.textContent = I18n.t('subs.findOnline');
+        findLi.addEventListener('click', function () {
+            closeTrackMenu();
+            findSubtitlesOnline();
+        });
+        sUL.appendChild(findLi);
+
         renderStyleRows();
         renderVideoRows();
         if (tab === 'info') renderFileInfo();
@@ -4191,6 +4219,140 @@
         [].forEach.call(li.parentNode.children, function (el) { el.classList.remove('active'); });
         li.classList.add('active');
     }
+    /* ── Finding a subtitle online (SubDL and SubSource) ────────────────
+     *
+     * Ahmed's four rules (1.0.3): the language is a Settings choice; only
+     * SubDL and SubSource are asked; the file is saved inside the app's own
+     * storage, never onto the stick; and one clear match is applied on the
+     * spot while anything less becomes a list to choose from.
+     *
+     * Both sites need a free API key of their own.  A key typed in Settings
+     * wins over one the build was made with, so the same build works for
+     * someone else by typing their own. */
+
+    /* From js/sub-keys.json, when the build carries keys (a private test
+     * build does; the public one ships without any). */
+    var SUB_KEYS = { subdl: '', subsource: '' };
+
+    function loadSubKeys() {
+        try {
+            var x = new XMLHttpRequest();
+            x.open('GET', 'js/sub-keys.json', true);
+            x.onload = function () {
+                if (x.status !== 200 && x.status !== 0) return;
+                try {
+                    var j = JSON.parse(x.responseText);
+                    SUB_KEYS.subdl = String(j.subdl || '');
+                    SUB_KEYS.subsource = String(j.subsource || '');
+                } catch (e) {}
+            };
+            x.onerror = function () {};
+            x.send();
+        } catch (e) {}
+    }
+    function subKeys() {
+        return { subdl:     Settings.get('subdlKey')     || SUB_KEYS.subdl,
+                 subsource: Settings.get('subsourceKey') || SUB_KEYS.subsource };
+    }
+    /* What to ask for: the row in Settings, or the preferred subtitle
+     * language when that row is left on "Same as subtitles". */
+    function subLanguage() {
+        var own = Settings.get('subDownloadLang');
+        if (own) return own;
+        var pref = Settings.get('subtitleLang');
+        return (pref && pref !== 'off') ? pref : '';
+    }
+    function subLangOptions() {
+        return [{ code: '', name: I18n.t('subs.sameAsSubs') }]
+            .concat(LanguageList.forSubtitle2().slice(1));
+    }
+    function wireSubtitleSettings() {
+        loadSubKeys();
+        [['subdl-key', 'subdlKey'], ['subsource-key', 'subsourceKey']].forEach(function (pair) {
+            var el = document.getElementById(pair[0]);
+            if (!el) return;
+            el.value = Settings.get(pair[1]) || '';
+            function keep() { Settings.set(pair[1], String(el.value || '').trim()); }
+            el.addEventListener('change', keep);
+            el.addEventListener('blur', keep);
+        });
+    }
+    /* A subtitle downloaded for this video comes back with it next time. */
+    function withSavedSubtitle(uri, subs) {
+        var out = (subs || []).slice();
+        var saved = null;
+        try { saved = SubStore.find(uri); } catch (e) {}
+        if (saved && saved.fullPath)
+            out.push({ name: saved.name || 'subtitle', fullPath: saved.fullPath,
+                       ext: 'srt', lang: saved.lang || '' });
+        return out;
+    }
+    /* The file name the sites are asked about. */
+    function currentVideoName() {
+        var item = (state.playlistIndex >= 0) ? state.playlist[state.playlistIndex] : null;
+        var name = (item && (item.title || item.uri)) || state.playingTitle || state.playingUri || '';
+        return String(name).split('/').pop();
+    }
+
+    function findSubtitlesOnline() {
+        var keys = subKeys();
+        var lang = subLanguage();
+        if (!keys.subdl && !keys.subsource) { UI.toast(I18n.t('subs.noKey')); return; }
+        if (!lang) { UI.toast(I18n.t('subs.noLang')); return; }
+        var name = currentVideoName();
+        if (!name) return;
+        /* These are third-party sites, so the Network access setting has a
+         * say: on "no network" this offers to raise it first. */
+        if (typeof NetworkAccess !== 'undefined' && NetworkAccess.check &&
+            !NetworkAccess.check('https://api.subdl.com/', 'SubDL', findSubtitlesOnline)) return;
+        UI.toast(I18n.t('subs.searching'));
+        SubSearch.search({ name: name, lang: lang, subdlKey: keys.subdl, subsourceKey: keys.subsource },
+            function (err, list) {
+                if (err || !list || !list.length) { UI.toast(I18n.t('subs.none')); return; }
+                var one = SubSearch.autoPick(list);
+                if (one) { applySubtitle(one, name, lang); return; }
+                var opts = list.slice(0, 30).map(function (c, i) {
+                    return { code: String(i), name: SubSearch.label(c) };
+                });
+                openPicker(I18n.t('subs.pick'), opts, null, function (code) {
+                    var c = list[parseInt(code, 10)];
+                    if (c) applySubtitle(c, name, lang);
+                });
+            });
+    }
+
+    function applySubtitle(candidate, videoName, lang) {
+        UI.toast(I18n.t('subs.downloading'));
+        var keys = subKeys();
+        SubSearch.download(candidate, { name: videoName, lang: lang, subsourceKey: keys.subsource },
+            function (err, got) {
+                if (err || !got) { UI.toast(I18n.t('subs.failed')); return; }
+                SubStore.save(state.playingUri, got.text,
+                    { name: got.name, lang: lang, provider: candidate.provider },
+                    function (err2, entry) {
+                        if (err2 || !entry) { UI.toast(I18n.t('subs.failed')); return; }
+                        var index = Player.addExternalSubtitle({ name: entry.name, fullPath: entry.fullPath,
+                                                                ext: 'srt', lang: entry.lang });
+                        selectSubtitleRow(entry, index);
+                        UI.toast(I18n.t('subs.applied'));
+                    });
+            });
+    }
+    /* Point the player at the new row.  The CC menu names rows its own way
+     * ('ext:3' on AVPlay, a plain number on the HTML5 backend), so the row
+     * is looked up by the name it was just given. */
+    function selectSubtitleRow(entry, index) {
+        try {
+            var rows = Player.getTracks().subtitle;
+            for (var i = rows.length - 1; i >= 0; i--) {
+                var tr = rows[i];
+                if (!tr || tr.off || tr.muted) continue;
+                if (String(tr.name).indexOf(entry.name) >= 0) { Player.setSubtitleTrack(tr); return; }
+            }
+            if (index >= 0) Player.setSubtitleTrack({ index: 'ext:' + index });
+        } catch (e) {}
+    }
+
     function closeTrackMenu() {
         var wasOpen = !document.getElementById('track-menu').classList.contains('hidden');
         document.getElementById('track-menu').classList.add('hidden');

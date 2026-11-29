@@ -446,6 +446,26 @@
                 <div class="settings-label" data-i18n="settings.subtitleLang2">Second subtitle language</div>
                 <div class="settings-value" id="setting-subtitle-lang2-value">None</div>
             </button>
+            <button class="settings-row" data-action="setting-sub-download-lang">
+                <div class="settings-label" data-i18n="settings.subDownloadLang">Language to look subtitles up in</div>
+                <div class="settings-value" id="setting-sub-download-lang-value">Same as subtitles</div>
+            </button>
+        </div>
+
+        <button class="settings-section-toggle" data-toggle="grp-subkeys" aria-expanded="false">
+            <span class="settings-section-title" data-i18n="settings.subKeys">Subtitle sites (free API keys)</span>
+            <span class="settings-section-chev" aria-hidden="true">▸</span>
+        </button>
+        <div class="settings-group is-collapsed" id="grp-subkeys">
+            <label class="settings-row settings-row-input">
+                <span class="settings-label" data-i18n="settings.subdlKey">SubDL key</span>
+                <input id="subdl-key" type="text" autocomplete="off" spellcheck="false" autocapitalize="off">
+            </label>
+            <label class="settings-row settings-row-input">
+                <span class="settings-label" data-i18n="settings.subsourceKey">SubSource key</span>
+                <input id="subsource-key" type="text" autocomplete="off" spellcheck="false" autocapitalize="off">
+            </label>
+            <div class="settings-hint" data-i18n="settings.subKeysHint">Free keys: subdl.com and subsource.net</div>
         </div>
 
         <h2 class="settings-section-title" data-i18n="settings.subAppearance">Subtitle appearance</h2>
@@ -650,6 +670,9 @@
 <script src="js/playlist.js"></script>
 <script src="js/audio-tags.js"></script>
 <script src="js/sub-match.js"></script>
+<script src="js/zip-read.js"></script>
+<script src="js/sub-search.js"></script>
+<script src="js/sub-store.js"></script>
 <script src="js/browser.js"></script>
 <script src="js/ass-style.js"></script>
 <script src="js/mp4-subs.js"></script>

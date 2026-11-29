@@ -2861,8 +2861,20 @@ var Player = (function () {
                            pause: pause, play: play, seekTo: seekTo };
     }
 
+    /* A subtitle that arrived after open() — downloaded from a subtitle site
+     * mid-film.  It goes into the same array the CC menu reads, so it shows
+     * up there at once. */
+    function addExternalSubtitle(entry) {
+        if (!entry) return -1;
+        playerSubtitles.push(entry);
+        h5Subtitles = playerSubtitles;
+        emit('onsupsupdated');
+        return playerSubtitles.length - 1;
+    }
+
     return {
         setListener:        setListener,
+        addExternalSubtitle: addExternalSubtitle,
         open:               open,
         play:               play,
         pause:              pause,

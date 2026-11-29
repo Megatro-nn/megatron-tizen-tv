@@ -587,5 +587,20 @@
   "mini.stopped": "Stopped",
   "mini.skipped": "Couldn’t play {0} — skipping",
   "hint.openPlayer": "open player",
-  "hint.stop": "stop"
+  "hint.stop": "stop",
+  "settings.subDownloadLang": "Language to look subtitles up in",
+  "settings.subKeys": "Subtitle sites (free API keys)",
+  "settings.subdlKey": "SubDL key",
+  "settings.subsourceKey": "SubSource key",
+  "settings.subKeysHint": "Free keys: subdl.com and subsource.net",
+  "subs.findOnline": "Find subtitles online",
+  "subs.searching": "Looking for subtitles…",
+  "subs.none": "No subtitles found",
+  "subs.pick": "Choose a subtitle",
+  "subs.downloading": "Downloading…",
+  "subs.applied": "Subtitle loaded",
+  "subs.failed": "The subtitle could not be loaded",
+  "subs.noKey": "Add a SubDL or SubSource key in Settings first",
+  "subs.noLang": "Choose a subtitle language in Settings first",
+  "subs.sameAsSubs": "Same as subtitles"
 }
