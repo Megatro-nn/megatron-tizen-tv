@@ -38,13 +38,36 @@ var SubSearch = (function () {
     /* Release tags that say nothing about which film it is. */
     var JUNK_RE = /^(?:\d{3,4}p|\d{3,4}x\d{3,4}|dl|[248]k|uhd|hdr|hdr10|dv|dolby|vision|bluray|blu-ray|brrip|bdrip|bdremux|remux|webrip|web-dl|webdl|web|hdrip|dvdrip|dvd|hdtv|pdtv|x264|x265|h264|h265|hevc|avc|xvid|divx|aac|ac3|eac3|dts|dtshd|truehd|atmos|ddp?5[ .]?1|10bit|8bit|proper|repack|extended|uncut|unrated|remastered|internal|limited|multi|dual|dubbed|subbed|subs?|hardsub|complete|season|s\d{1,2}(?:e\d{1,3})?|e\d{1,3}|ep\d{1,3}|part\d|cd\d|disc\d|sample)$/i;
 
+    /* Site and release-group tags say nothing about which film a file is:
+     * [EgyBest], {rarbg}, (1080p).  The bracketed blocks go whole, a
+     * parenthesised year stays (it is the film's), and a bare site word at
+     * either end goes too — a name carrying one matched nothing on either
+     * site (Ahmed, 1.0.4). */
+    var SITE_WORD_RE = /^(?:egybest|myegy|arabseed|cima4u|faselhd|egydead|movizland|shahid4u|yts|yify|rarbg|eztv|tgx|torrentgalaxy|1337x|kickass|torrent|www|com|net|org|info|me|cc|ws|xyz)$/i;
+    function stripTags(name) {
+        var s = String(name || '');
+        s = s.replace(/\[[^\]]*\]/g, ' ').replace(/\{[^}]*\}/g, ' ').replace(/<[^>]*>/g, ' ');
+        s = s.replace(/\(([^)]*)\)/g, function (m, inner) {
+            return /^\s*(19|20)\d{2}\s*$/.test(inner) ? ' ' + inner + ' ' : ' ';
+        });
+        return s;
+    }
+    function isSiteWord(w) {
+        return SITE_WORD_RE.test(String(w || '').replace(/[^a-z0-9]/gi, ''));
+    }
+
     /* 'Show.Name.S01E02.1080p.mkv' → { base, title: 'Show Name', season: 1,
      * episode: 2, isTv: true, year: 0 }.  A film gives isTv: false and the
-     * year when the name carries one. */
+     * year when the name carries one.  fileName is the name as it is on the
+     * drive, which is what SubDL is asked about. */
     function parse(name) {
         var s = String(name || '').split('/').pop();
-        var base = s.replace(EXT_RE, '');
-        var out = { base: base, title: '', year: 0, season: 0, episode: 0, isTv: false };
+        var ext = (EXT_RE.exec(s) || [''])[0];
+        var base = stripTags(s).replace(EXT_RE, '').replace(/\s+/g, ' ')
+                             .replace(/\s*([._-])\s*/g, '$1')
+                             .replace(/^[ ._-]+|[ ._-]+$/g, '');
+        var out = { base: base, title: '', year: 0, season: 0, episode: 0, isTv: false,
+                    fileName: s, ext: ext.replace('.', '') };
         var m = /(?:^|[^a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,3})(?![0-9])/i.exec(base) ||
                 /(?:^|[^a-z0-9])(\d{1,2})x(\d{2,3})(?![0-9])/i.exec(base);
         var head = base;
@@ -64,6 +87,9 @@ var SubSearch = (function () {
             if (JUNK_RE.test(p)) continue;
             keep.push(p);
         }
+        // A bare site word left at either end is not part of the title.
+        while (keep.length > 1 && isSiteWord(keep[0])) keep.shift();
+        while (keep.length > 1 && isSiteWord(keep[keep.length - 1])) keep.pop();
         out.title = keep.join(' ').replace(/\s+/g, ' ').trim();
         if (!out.title) out.title = base.replace(/[ ._-]+/g, ' ').trim();
         return out;
@@ -72,11 +98,13 @@ var SubSearch = (function () {
     /* Words that carry no identity: compared away before two release names
      * are judged to be the same release. */
     function tokens(s) {
-        return String(s || '')
+        return stripTags(s)
             .replace(EXT_RE, '')
             .toLowerCase()
             .split(/[^a-z0-9\u0600-\u06ff\u0590-\u05ff]+/)
-            .filter(function (w) { return w && !JUNK_RE.test(w) && !/^(19|20)\d{2}$/.test(w); });
+            .filter(function (w) {
+                return w && !JUNK_RE.test(w) && !/^(19|20)\d{2}$/.test(w) && !SITE_WORD_RE.test(w);
+            });
     }
     function normalise(s) { return tokens(s).join(''); }
 
@@ -141,8 +169,10 @@ var SubSearch = (function () {
 
     function subdlUrl(key, q, lang, byTitle) {
         var url = SUBDL_API + '?api_key=' + encodeURIComponent(key);
+        // The name as it is on the drive: SubDL matches release names, and
+        // its parser does not want the site tag the folder was named after.
         url += byTitle ? '&film_name=' + encodeURIComponent(q.title)
-                       : '&file_name=' + encodeURIComponent(q.base + '.mkv');
+                       : '&file_name=' + encodeURIComponent(q.base + (q.ext ? '.' + q.ext : '.mkv'));
         if (byTitle && q.year) url += '&year=' + q.year;
         if (q.isTv) url += '&type=tv&season_number=' + q.season + '&episode_number=' + q.episode;
         else url += '&type=movie';
@@ -199,6 +229,43 @@ var SubSearch = (function () {
         return out;
     }
 
+    /* SubDL matches a title only when the query is nearly the whole title:
+     * 'Harry Potter and the Sorcerers Stone' finds nothing while 'Harry
+     * Potter and' does, and the same film is 'Sorcerer's Stone' in their
+     * database.  A miss is therefore retried with fewer words, the year
+     * still narrowing it (Ahmed, 1.0.4). */
+    function titleQueries(q) {
+        var words = String(q.title || '').split(' ').filter(Boolean);
+        var out = [q.title];
+        function push(s) { if (s && out.indexOf(s) < 0) out.push(s); }
+        if (words.length > 3) push(words.slice(0, 3).join(' '));
+        if (words.length > 2) push(words.slice(0, 2).join(' '));
+        return out;
+    }
+
+    /* The release name first, then the title, shorter and shorter.
+     * cb(list, note). */
+    function subdlSearch(key, q, lang, cb) {
+        getJson(subdlUrl(key, q, lang, false), null, function (err, json) {
+            var got = [];
+            if (!err) { try { got = mapSubdl(json, q, lang); } catch (e) { got = []; } }
+            if (got.length) { cb(got, ''); return; }
+            var queries = titleQueries(q), i = 0;
+            (function step() {
+                if (i >= queries.length) { cb([], 'subdl:none'); return; }
+                var qq = {};
+                for (var k in q) if (Object.prototype.hasOwnProperty.call(q, k)) qq[k] = q[k];
+                qq.title = queries[i++];
+                getJson(subdlUrl(key, qq, lang, true), null, function (e2, j2) {
+                    var list = [];
+                    if (!e2) { try { list = mapSubdl(j2, qq, lang); } catch (e3) { list = []; } }
+                    if (list.length) cb(list, '');
+                    else step();
+                });
+            })();
+        });
+    }
+
     /* ── SubSource ────────────────────────────────────────────────────── */
 
     function ssMovieUrl(key, q) {
@@ -216,18 +283,26 @@ var SubSearch = (function () {
     }
 
     /* The show/film row that is this file's own: same type, same title, and
-     * the year when both say one.  A remake with the same name is not it. */
+     * the year when both say one.  A remake with the same name is not it.
+     * One film can be titled two ways (Sorcerer's Stone / Philosopher's
+     * Stone), so when no row carries the title exactly, the closest row of
+     * the same kind and year is taken instead — their search finds it, our
+     * comparison used to throw it away (Ahmed, 1.0.4). */
     function mapSsMovies(json, q) {
         if (!json || json.success !== true || !Array.isArray(json.data))
             throw new Error('SubSource sent an unexpected answer');
         var want = normalise(q.title);
-        var rows = json.data.filter(function (m) {
+        function sameKind(m) {
             if (!m || !m.movieId) return false;
             // A show is 'series' in their docs and 'tvseries' in their answer.
             if (m.type && q.isTv && m.type !== 'series' && m.type !== 'tvseries') return false;
             if (m.type && !q.isTv && m.type !== 'movie') return false;
             if (q.isTv && +m.season && +m.season !== q.season) return false;
             if (!q.isTv && q.year && m.releaseYear && +m.releaseYear !== q.year) return false;
+            return true;
+        }
+        var rows = json.data.filter(function (m) {
+            if (!sameKind(m)) return false;
             var names = [m.title, m.alternateTitle].map(normalise);
             return names.indexOf(want) >= 0;
         });
@@ -236,7 +311,17 @@ var SubSearch = (function () {
             var exact = rows.filter(function (m) { return String(m.releaseYear) === String(q.year); });
             if (exact.length) return exact[0];
         }
-        return rows.length ? rows[0] : null;
+        if (rows.length) return rows[0];
+        /* Nothing carries the title word for word: take the closest row when
+         * both names are nearly all the same words.  Comparing both ways
+         * keeps 'The Matrix' from swallowing 'The Matrix Reloaded'. */
+        var best = null, bestScore = 0;
+        json.data.forEach(function (m) {
+            if (!sameKind(m)) return;
+            var s = Math.min(similarity(q.title, m.title || ''), similarity(m.title || '', q.title));
+            if (s > bestScore) { bestScore = s; best = m; }
+        });
+        return bestScore >= 0.7 ? best : null;
     }
 
     function mapSsSubs(json, q, lang) {
@@ -371,12 +456,18 @@ var SubSearch = (function () {
             score(results, opts.name);
             cb(null, results, notes);
         }
+        var seen = {};
         function add(list, provider) {
             (list || []).forEach(function (c) {
                 // Keep only the language that was asked for; a site that
                 // ignored the filter must not slip another one through.
                 if (want && c.lang && c.lang.toLowerCase() !== want.toLowerCase() &&
                     c.lang.toLowerCase().indexOf(want.toLowerCase()) !== 0) return;
+                // The same release turns up more than once (a season pack
+                // listed twice); one row is enough.
+                var k = c.provider + '|' + (c.release || c.name || '') + '|' + (c.hi ? 'hi' : '') + '|' + c.lang;
+                if (seen[k]) return;
+                seen[k] = 1;
                 results.push(c);
             });
         }
@@ -387,19 +478,10 @@ var SubSearch = (function () {
         if (!opts.subdlKey) notes.push('subdl:nokey');
         else if (!dlCode) notes.push('subdl:nolang');
         else jobs.push(function (next) {
-            getJson(subdlUrl(opts.subdlKey, q, dlCode, false), null, function (err, json) {
-                if (err) { notes.push('subdl:error'); next(); return; }
-                var got;
-                try { got = mapSubdl(json, q, dlCode); }
-                catch (e) { notes.push('subdl:error'); next(); return; }
-                if (got.length) { add(got, 'subdl'); next(); return; }
-                // Nothing for the release name: ask by title instead.
-                getJson(subdlUrl(opts.subdlKey, q, dlCode, true), null, function (err2, json2) {
-                    if (!err2) {
-                        try { add(mapSubdl(json2, q, dlCode), 'subdl'); } catch (e) {}
-                    }
-                    next();
-                });
+            subdlSearch(opts.subdlKey, q, dlCode, function (got, note) {
+                if (got.length) add(got, 'subdl');
+                if (note) notes.push(note);
+                next();
             });
         });
 
@@ -473,9 +555,10 @@ var SubSearch = (function () {
     }
 
     return {
-        parse: parse, tokens: tokens, similarity: similarity,
+        parse: parse, tokens: tokens, similarity: similarity, stripTags: stripTags,
         subdlLang: subdlLang, ssLang: ssLang,
-        subdlUrl: subdlUrl, mapSubdl: mapSubdl,
+        subdlUrl: subdlUrl, mapSubdl: mapSubdl, titleQueries: titleQueries,
+        subdlSearch: subdlSearch,
         ssMovieUrl: ssMovieUrl, ssSubsUrl: ssSubsUrl,
         mapSsMovies: mapSsMovies, mapSsSubs: mapSsSubs,
         score: score, autoPick: autoPick, label: label,

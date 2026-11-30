@@ -1845,6 +1845,8 @@ html[data-view="view-player"] #global-clock { display: none; }
     transition: width .25s ease;
 }
 .storage-card .sc-used { margin-top: 8px; font-size: calc(16px * var(--ts, 1)); color: var(--fg-dim); }
+/* Shown when the drive is there but the TV reports no size for it (1.0.4). */
+.storage-card .sc-hint { margin-top: 8px; font-size: calc(15px * var(--ts, 1)); color: var(--fg-dim); }
 
 /* Episode number and date in the player's top bar, next to the clock. */
 .osd-right { display: flex; align-items: center; gap: 20px; }

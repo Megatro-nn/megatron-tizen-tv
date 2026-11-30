@@ -287,3 +287,70 @@ test('a SubSource zip gives up the file for the episode that is playing', functi
             done();
         });
 });
+
+/* ── 1.0.4: the names real folders carry, and the retries they need ─── */
+
+test('a site tag in the file name is not part of the title', function () {
+    var q = SubSearch.parse('[EgyBest].Harry.Potter.And.The.Sorcerers.Stone.2001.BluRay.1080p.x264.mp4');
+    assert.strictEqual(q.title, 'Harry Potter And The Sorcerers Stone');
+    assert.strictEqual(q.year, 2001);
+    assert.strictEqual(q.isTv, false);
+    assert.strictEqual(q.ext, 'mp4');
+    // The tag is not part of the release either, so it cannot skew a match.
+    assert.deepStrictEqual(SubSearch.tokens(q.fileName).indexOf('egybest'), -1);
+
+    // Other shapes of the same thing.
+    assert.strictEqual(SubSearch.parse('{rarbg}Film.2019.1080p.mkv').title, 'Film');
+    assert.strictEqual(SubSearch.parse('Film.(2019).1080p.mkv').year, 2019);
+    assert.strictEqual(SubSearch.parse('EgyBest - Film 2019 1080p.mkv').title, 'Film');
+    assert.strictEqual(SubSearch.parse('Film.2019.(1080p).mkv').title, 'Film');
+});
+
+test('a film titled two ways is still found on SubSource', function () {
+    // Their row says Sorcerer's, the file says Sorcerers.
+    var q = SubSearch.parse('[EgyBest].Harry.Potter.And.The.Sorcerers.Stone.2001.BluRay.1080p.x264.mp4');
+    var movie = SubSearch.mapSsMovies({ success: true, data: [
+        { movieId: 42203, type: 'movie', title: "Harry Potter and the Sorcerer's Stone", releaseYear: 2001 },
+        { movieId: 999, type: 'movie', title: 'Harry Potter and the Deathly Hallows', releaseYear: 2011 }
+    ] }, q);
+    assert.strictEqual(movie.movieId, 42203);
+
+    // A sequel is not swallowed by its own first film.
+    var matrix = SubSearch.parse('The.Matrix.1999.1080p.mkv');
+    assert.strictEqual(SubSearch.mapSsMovies({ success: true, data: [
+        { movieId: 5, type: 'movie', title: 'The Matrix Reloaded', releaseYear: 2003 }
+    ] }, matrix), null);
+});
+
+test('SubDL is asked again with fewer words when the title finds nothing', function (t, done) {
+    var calls = [];
+    var no = { status: false, error: "can't find movie or tv" };
+    SubSearch.setHttp(fakeHttp({
+        'https://api.subdl.com/api/v1/subtitles?api_key=K1&file_name': no,
+        'https://api.subdl.com/api/v1/subtitles?api_key=K1&film_name=Harry%20Potter%20And&year=2001':
+            { status: true, subtitles: [
+                { release_name: 'Harry.Potter.And.The.Sorcerers.Stone.2001.BluRay.1080p.x264', name: 'a.srt',
+                  url: '/subtitle/9-1.zip', language: 'AR' }
+            ] }
+    }, calls), 0);
+
+    SubSearch.search({ name: '[EgyBest].Harry.Potter.And.The.Sorcerers.Stone.2001.BluRay.1080p.x264.mp4',
+                       lang: 'ar', subdlKey: 'K1' },
+        function (err, list) {
+            assert.ifError(err);
+            assert.strictEqual(list.length, 1, 'the shorter title found it');
+            assert.strictEqual(list[0].provider, 'subdl');
+            var titles = calls.filter(function (c) { return c.url.indexOf('film_name=') > 0; });
+            assert.ok(titles.length >= 2, 'the full title was tried before the shorter one');
+            assert.ok(titles[0].url.indexOf('Harry%20Potter%20And%20The%20Sorcerers%20Stone') > 0, titles[0].url);
+            assert.ok(calls[0].url.indexOf('file_name=Harry.Potter.And.The.Sorcerers.Stone.2001.BluRay.1080p.x264.mp4') > 0,
+                      'the release name is asked first, with the extension it really has');
+            done();
+        });
+});
+
+test('the title queries step down a word at a time and stop at two', function () {
+    assert.deepStrictEqual(SubSearch.titleQueries({ title: 'Harry Potter And The Sorcerers Stone' }),
+        ['Harry Potter And The Sorcerers Stone', 'Harry Potter And', 'Harry Potter']);
+    assert.deepStrictEqual(SubSearch.titleQueries({ title: 'Inception' }), ['Inception']);
+});

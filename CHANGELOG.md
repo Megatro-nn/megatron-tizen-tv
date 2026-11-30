@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.4
+
+- Fixed: stopping a video in its last 10% now shows as watched as soon as the folder comes back. The mark was being written a moment after the list was drawn, so the row looked unfinished until the folder was opened again.
+- Fixed: the USB storage card never appeared. A Samsung TV calls a USB drive `USB_DEVICE`, not `EXTERNAL`, so the app thought no drive was plugged in. The card is now there in every USB folder, and when the TV reports no size for the drive it says so instead of disappearing.
+- Fixed: Find subtitles online found nothing for names with a site tag in them (`[EgyBest].Harry.Potter.And.The.Sorcerers.Stone.2001...`). The tag was being searched for as part of the title.
+- Fixed: SubDL was given the title word for word and answered "can't find movie or tv" for a film whose title is spelled differently (Sorcerers / Sorcerer's); it is now asked again with fewer words, the year still narrowing it.
+- Fixed: SubSource's own spelling of a film title (Sorcerer's Stone / Philosopher's Stone) was thrown away by an exact comparison; the closest row of the same year is taken instead.
+- The same release no longer appears twice in the subtitle list.
+
 ## 1.0.3
 
 - Find subtitles online: the CC panel has a row that looks the film or episode up on SubDL and SubSource in the language chosen in Settings, and downloads the file into the app's own storage, so it is still there next time the episode is opened. One clear match is applied straight away; anything else is a list to choose from.

@@ -1376,17 +1376,29 @@
         if (!onUsb) { card.classList.remove('on'); card.classList.add('hidden'); return; }
         StorageInfo.get(function (info) {
             if (state.browseDir !== dir) return;   // the user moved on
-            if (!info) { card.classList.remove('on'); card.classList.add('hidden'); return; }
             var root = state.browseRoot;
-            var pctFree = info.total > 0 ? Math.round(info.free / info.total * 100) : 0;
             document.getElementById('storage-name').textContent =
                 prettifyRootName(root && root.name ? root.name : 'removable');
-            document.getElementById('storage-free').textContent =
-                I18n.t('storage.free', fmtStorageSize(info.free), pctFree);
-            document.getElementById('storage-used').textContent =
-                I18n.t('storage.usedOf', fmtStorageSize(info.used), fmtStorageSize(info.total));
-            document.getElementById('storage-fill').style.width =
-                Math.max(0, Math.min(100, 100 - pctFree)) + '%';
+            var track = card.querySelector('.sc-track');
+            var hint  = document.getElementById('storage-hint');
+            if (info && !info.unknown) {
+                var pctFree = info.total > 0 ? Math.round(info.free / info.total * 100) : 0;
+                document.getElementById('storage-free').textContent =
+                    I18n.t('storage.free', fmtStorageSize(info.free), pctFree);
+                document.getElementById('storage-used').textContent =
+                    I18n.t('storage.usedOf', fmtStorageSize(info.used), fmtStorageSize(info.total));
+                document.getElementById('storage-fill').style.width =
+                    Math.max(0, Math.min(100, 100 - pctFree)) + '%';
+                if (track) track.classList.remove('hidden');
+                if (hint) { hint.classList.add('hidden'); hint.textContent = ''; }
+            } else {
+                // The drive is there but the TV gave no size for it: say so
+                // instead of hiding the card (Ahmed, 1.0.4).
+                document.getElementById('storage-free').textContent = '';
+                document.getElementById('storage-used').textContent = '';
+                if (track) track.classList.add('hidden');
+                if (hint) { hint.textContent = I18n.t('storage.noSize'); hint.classList.remove('hidden'); }
+            }
             card.classList.remove('hidden');
             card.classList.add('on');
         });
@@ -2382,6 +2394,7 @@
         // the new file (and not for the previous file).
         prefsAppliedFor = null;
         lastProgress = { time: 0, duration: 0 };
+        settledUri = null;
         hideNextUp(); nextUpDismissedFor = null;
         lastResumeSaveAt = 0;
         durationNoted = false;
@@ -2762,6 +2775,11 @@
     /* Leave the player and return to the menu playback was launched from,
      * rather than always jumping back to the home screen. */
     function exitPlayer() {
+        // Watched / resume bookkeeping first: the list painted below then
+        // carries the tick, and the playhead is still there to read.  Doing it
+        // after the paint (as it was before 1.0.4) left the row looking
+        // unfinished (Ahmed, 1.0.4).
+        settleWatched();
         // Paint the list first, then release the decoder a moment later: on
         // the TV av.close() can freeze the screen black for a second or more.
         document.documentElement.setAttribute('data-leaving', '1');
@@ -2772,18 +2790,41 @@
         }, 60);
     }
 
+    /* The file that just stopped: mark it watched when it is past the watched
+     * fraction, otherwise keep its position so it can be picked up again.
+     * Reads the player itself as well as the last sample, because the sample
+     * is up to 500 ms old.  Runs once per file. */
+    var settledUri = null;
+    function settleWatched() {
+        var uri = state.playingUri;
+        if (!uri || settledUri === uri) return;
+        settledUri = uri;
+        var t = lastProgress.time, d = lastProgress.duration;
+        try {
+            var liveD = Number(Player.duration());
+            var liveT = Number(Player.currentTime());
+            if (liveD > 0) d = liveD;
+            if (liveT > t) t = liveT;
+        } catch (e) {}
+        if (!state.playingIsAudio && d && t / d >= WatchHistory.WATCHED_FRACTION) {
+            if (typeof Debug !== 'undefined')
+                Debug.player('stopped at ' + Math.round(t / d * 100) + '% — watched');
+            WatchHistory.markWatched(uri);
+        } else if (t > 0) {
+            if (typeof Debug !== 'undefined')
+                Debug.player('stopped at ' + (d ? Math.round(t / d * 100) + '%' : t + 'ms') + ' — resume kept');
+            WatchHistory.saveResumePos(uri, t, d);
+        }
+    }
+
     /* Stop for good: watched / resume bookkeeping, the decoder released, the
      * mini-player gone. */
     function stopPlayback() {
         cancelSleep(); hideNextUp();
-        // Watched ≥ 90 % counts as seen even if the user stops before the end
-        // (markWatched also drops the resume position); anything short of
-        // that keeps its position so the file can pick up where it left off.
-        if (!state.playingIsAudio && lastProgress.duration &&
-            lastProgress.time / lastProgress.duration >= WatchHistory.WATCHED_FRACTION)
-            WatchHistory.markWatched(state.playingUri);
-        else if (lastProgress.time > 0)   // time===0 → playback never started;
-            WatchHistory.saveResumePos(state.playingUri, lastProgress.time, lastProgress.duration);
+        // Watched / resume bookkeeping: already done on the way out of the
+        // player, so this is the path for a stop that never went through
+        // exitPlayer (a failed background file, the music Stop button).
+        settleWatched();
 
         resetScrub();
         Player.stop();

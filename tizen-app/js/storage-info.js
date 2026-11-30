@@ -1,13 +1,19 @@
 /* storage-info.js — how full the USB drive is, for the storage card in the
  * file browser.
  *
- * The TV reports every storage unit (internal, external) with its total
+ * The TV reports every storage unit (internal, the USB drive) with its total
  * capacity and its free space through tizen.systeminfo — the same numbers
  * Samsung's own storage screen shows.  A web app has no other way to ask.
  *
- * Only one external drive is described at a time: with two plugged in the
- * TV doesn't say which unit belongs to which folder, and a wrong number is
- * worse than no number, so the card stays hidden instead of guessing.
+ * A Samsung TV does not call a USB drive "EXTERNAL": its units say USB_DEVICE,
+ * USB_HOST or MMC (EXTERNAL is the phone Tizen name).  Matching only EXTERNAL
+ * hid the card on every TV (Ahmed, 1.0.4), so the type is read for any of
+ * those names and isRemovable is the backstop.
+ *
+ * One card, one drive: with two plugged in the TV doesn't say which unit
+ * belongs to which folder, so the biggest one is described rather than
+ * nothing at all.  When the TV gives no size, the card still appears and says
+ * so — a missing box reads as a broken app (Ahmed, 1.0.4).
  *
  * ES5 on purpose, like the rest of the app. */
 
@@ -22,20 +28,36 @@ var StorageInfo = (function () {
         return (typeof tizen !== 'undefined' && tizen.systeminfo) ? tizen.systeminfo : null;
     }
 
-    /* { total, free, used } in bytes from the STORAGE property, or null when
-     * the TV won't say, reports no external unit, or reports more than one. */
-    function pick(units) {
-        var ext = [];
-        (units || []).forEach(function (u) {
-            if (u && /EXTERNAL/i.test(String(u.type || ''))) ext.push(u);
-        });
-        if (ext.length !== 1) return null;
-        var total = Number(ext[0].capacity), free = Number(ext[0].availableCapacity);
+    /* A unit the user can unplug.  A Samsung TV says USB_DEVICE, USB_HOST or
+     * MMC; EXTERNAL and SD_CARD are what other Tizen builds say. */
+    var REMOVABLE_RE = /USB|MMC|EXTERNAL|SD_CARD|REMOVABLE/i;
+    function isRemovable(u) {
+        if (!u) return false;
+        if (u.isRemovable === true || u.isRemoveable === true) return true;
+        return REMOVABLE_RE.test(String(u.type || ''));
+    }
+
+    /* { total, free, used } for one unit, or null when its numbers make no
+     * sense (0 capacity, free larger than the drive). */
+    function sizeOf(u) {
+        var total = Number(u && u.capacity), free = Number(u && u.availableCapacity);
         if (!(total > 0) || !(free >= 0) || free > total) return null;
         return { total: total, free: free, used: total - free };
     }
 
-    /* cb({ total, free, used }), or cb(null) when there is nothing to show. */
+    /* { total, free, used } from the STORAGE property, { unknown: true } when
+     * a drive is there but the TV gave no usable size, or null when no
+     * removable unit was reported at all. */
+    function pick(units) {
+        var drives = (units || []).filter(isRemovable);
+        if (!drives.length) return null;
+        var sized = drives.map(function (u) { return sizeOf(u); })
+                          .filter(function (s) { return !!s; })
+                          .sort(function (a, b) { return b.total - a.total; });
+        return sized.length ? sized[0] : { unknown: true };
+    }
+
+    /* cb(info) as pick() returns it. */
     function get(cb) {
         var a = api();
         if (!a || typeof a.getPropertyValue !== 'function') { cb(null); return; }
@@ -51,14 +73,16 @@ var StorageInfo = (function () {
         }
         try {
             a.getPropertyValue('STORAGE', function (units) {
-                var info = pick(units);
+                // Some firmware hands back the property object itself.
+                var list = units && units.units ? units.units : units;
+                var info = pick(list);
                 cache = info; cacheAt = Date.now();
                 finish(info);
             }, function () { finish(null); });
         } catch (e) { finish(null); }
     }
 
-    return { get: get, pick: pick };
+    return { get: get, pick: pick, isRemovable: isRemovable };
 })();
 
 // Ignored by the Tizen/browser build; lets Node tests require these helpers.

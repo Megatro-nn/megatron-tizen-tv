@@ -524,6 +524,7 @@
   "count.items": "عنصر",
   "storage.free": "{0} متاح ({1}%)",
   "storage.usedOf": "{0} مستخدم من {1}",
+  "storage.noSize": "هذا التلفاز لا يذكر سعة القرص",
   "info.watched": "تمت المشاهدة",
   "info.watchedPct": "تمت مشاهدة {0}%",
   "settings.secAppearance": "المظهر",
