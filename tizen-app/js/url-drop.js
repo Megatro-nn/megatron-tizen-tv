@@ -92,6 +92,27 @@ var UrlDrop = (function () {
         return latest ? String(latest).trim() : null;
     }
 
+    /* A phone can send the two subtitle keys the same way it sends a link:
+     * one message on the pairing topic, of the form
+     *     megatron-keys {"subdl":"...","subsource":"..."}
+     * Only those two names are read, and nothing is logged: a key is a
+     * secret like a password. */
+    function parseKeys(text) {
+        var raw = String(text || '');
+        var at = raw.indexOf('megatron-keys');
+        if (at < 0) return null;
+        var open = raw.indexOf('{', at);
+        var close = raw.lastIndexOf('}');
+        if (open < 0 || close < open) return null;
+        var obj = null;
+        try { obj = JSON.parse(raw.slice(open, close + 1)); } catch (e) { return null; }
+        if (!obj || typeof obj !== 'object') return null;
+        var out = {};
+        if (typeof obj.subdl === 'string' && obj.subdl.trim()) out.subdl = obj.subdl.trim();
+        if (typeof obj.subsource === 'string' && obj.subsource.trim()) out.subsource = obj.subsource.trim();
+        return (out.subdl || out.subsource) ? out : null;
+    }
+
     /* ── Adapters ─────────────────────────────────────────────────────── */
     var ntfyAdapter = {
         fetchLatest: function (cb) {
@@ -136,6 +157,7 @@ var UrlDrop = (function () {
         deviceUrl:  deviceUrl,
         phoneUrl:   phoneUrl,
         fetchLatest: fetchLatest,
+        parseKeys:  parseKeys,
         // The URL fetchLatest() contacts, for the Network access check.
         service:    function () { return adapter === n8nAdapter ? N8N_FETCH_URL : NTFY_BASE; }
     };

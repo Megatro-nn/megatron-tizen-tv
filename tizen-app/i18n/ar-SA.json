@@ -607,5 +607,12 @@
   "subs.nameEmpty": "اكتب اسمًا أولاً",
   "subs.langRow": "اللغة: {0}",
   "subs.langTitle": "لغة البحث",
-  "subs.langSet": "البحث باللغة {0}"
+  "subs.langSet": "البحث باللغة {0}",
+  "subs.pullKeys": "احصل على المفاتيح من هاتفك",
+  "subs.pullHint": "اكتبها مرة واحدة في صفحة الهاتف",
+  "subs.pullWaiting": "جارٍ البحث عن هاتفك…",
+  "subs.pullNone": "لا شيء من هاتفك بعد",
+  "subs.pullTitle": "مفاتيح موجودة على هاتفك",
+  "subs.pullSave": "احفظ هذه المفاتيح",
+  "subs.pullSaved": "تم حفظ المفاتيح"
 }

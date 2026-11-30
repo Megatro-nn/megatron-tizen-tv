@@ -187,6 +187,14 @@
         });
 
         wireSubtitleSettings();
+        /* The cursor's place in Settings is remembered by element id, so a
+         * return lands where it was left (1.0.6 section 6). */
+        document.body.addEventListener('focusin', function (ev) {
+            var el = ev.target;
+            if (!el || !el.id) return;
+            if (!el.closest('#view-settings')) return;
+            Settings.set('settingsFocusId', el.id);
+        });
         watchPlaylistList();
 
         // Preset URL chips
@@ -432,6 +440,8 @@
             case 'setting-subtitle-lang2': openLangPicker('subtitleLang2', I18n.t('settings.subtitleLang2'), LanguageList.forSubtitle2()); break;
             case 'setting-sub-download-lang': openLangPicker('subDownloadLang', I18n.t('settings.subDownloadLang'), subLangOptions()); break;
             case 'sub-keys-test':      testSubKeys(); break;
+            case 'sub-keys-pull':      pullKeysFromPhone(); break;
+            case 'qr-toggle':          toggleQr(el.getAttribute('data-qr')); break;
             case 'sub-clear-saved':    clearSavedSubtitles(); break;
             case 'setting-subtitle-outline':  openSubtitlePicker('subtitleOutline',  I18n.t('settings.subOutline'),  SubtitleStyle.forOutline());  break;
             case 'setting-subtitle-shadow':   openSubtitlePicker('subtitleShadow',   I18n.t('settings.subShadow'),   SubtitleStyle.forShadow());   break;
@@ -3313,8 +3323,16 @@
         renderPairingBlock();
         renderTvInfo();
         refreshSubKeysUi();
+        renderSectionSummaries();
+        renderQrHub();
         var openId = Settings.get('settingsOpenGroup');
         if (openId) openSettingsSection(openId);
+        /* Back where the cursor was, not at the top (1.0.6 §6). */
+        var last = Settings.get('settingsFocusId');
+        if (last) {
+            var el = document.getElementById(last);
+            if (el && el.offsetParent !== null) { UI.refreshFocusables(); UI.focusOn(el); }
+        }
     }
     /* One section open at a time, and the last one opened is remembered: a
      * settings screen of twelve open sections is a screen of scrolling on a
@@ -4491,18 +4509,98 @@
         });
         refreshSubKeysUi();
     }
+    /* One QR, drawn into any box: the same layout everywhere (1.0.6 §6). */
+    function drawQr(el, url, scale) {
+        if (!el) return;
+        if (!url || typeof qrcode === 'undefined') { el.textContent = ''; return; }
+        try {
+            var qr = qrcode(0, 'M');
+            qr.addData(url);
+            qr.make();
+            el.innerHTML = '<img alt="" style="width:100%;height:100%;image-rendering:pixelated" src="' +
+                           qr.createDataURL(scale || 6, scale || 6) + '">';
+        } catch (e) { el.textContent = ''; }
+    }
+    /* The "Phone & QR codes" hub: every code the app has, in one place, one
+     * open at a time, with the target as text under it for when scanning
+     * fails (1.0.6 §6). */
+    var QR_TARGETS = {
+        pair:      function () { return (typeof UrlDrop !== 'undefined') ? UrlDrop.deviceUrl() : ''; },
+        subdl:     function () { return KEY_PAGES.subdl; },
+        subsource: function () { return KEY_PAGES.subsource; },
+        project:   function () { return PROJECT_URL; }
+    };
+    function renderQrHub() {
+        Object.keys(QR_TARGETS).forEach(function (id) {
+            var url = QR_TARGETS[id]();
+            var box = document.getElementById('qr-code-' + id);
+            var text = document.getElementById('qr-url-' + id);
+            if (text) text.textContent = String(url || '').replace(/^https?:\/\//, '');
+            if (box && box.getAttribute('data-drawn') !== url) {
+                drawQr(box, url, id === 'pair' ? 8 : 5);
+                box.setAttribute('data-drawn', url || '');
+            }
+        });
+        var state = document.getElementById('qr-pair-state');
+        if (state && typeof UrlDrop !== 'undefined') state.textContent = I18n.t('qr.paired');
+        var code = document.getElementById('qr-pair-code');
+        if (code && typeof UrlDrop !== 'undefined') code.textContent = UrlDrop.code();
+    }
+    function toggleQr(id) {
+        var body = document.getElementById('qr-body-' + id);
+        if (!body) return;
+        var opening = body.classList.contains('hidden');
+        /* Only one open at a time, like the sections above it. */
+        document.querySelectorAll('#grp-qr .settings-qr-body').forEach(function (b) {
+            b.classList.add('hidden');
+        });
+        body.classList.toggle('hidden', !opening);
+        if (opening) renderQrHub();
+        UI.refreshFocusables();
+    }
+    /* A one-line state for each section header, so the state is checkable
+     * without opening anything, plus a dot when something inside wants the
+     * user (no key set is the first case) (1.0.6 §6). */
+    var SECTION_SUMMARY = {
+        'grp-subs': function () {
+            var k = subKeys(), have = (k.subdl ? 1 : 0) + (k.subsource ? 1 : 0);
+            return LanguageList.nameFor(subLanguage() || '') + ' · ' +
+                   (have === 0 ? I18n.t('sum.keysNone')
+                  : have === 2 ? I18n.t('sum.keysSet') : I18n.t('sum.keysOne'));
+        },
+        'grp-settings.secPlayback': function () {
+            return I18n.t(Settings.get('autoPlay') ? 'common.on' : 'common.off');
+        },
+        'grp-settings.secAudioSub': function () {
+            return LanguageList.nameFor(Settings.get('audioLang'));
+        },
+        'grp-settings.secAppearance': function () {
+            return I18n.t(THEME_KEYS[appearanceCode('theme', THEME_KEYS, 'dark')]);
+        },
+        'grp-settings.secNetwork': function () {
+            return networkLevelName(NetworkAccess.level());
+        }
+    };
+    function renderSectionSummaries() {
+        document.querySelectorAll('#view-settings .settings-section-toggle').forEach(function (t) {
+            var id = t.getAttribute('data-toggle');
+            var fn = SECTION_SUMMARY[id];
+            var span = t.querySelector('.settings-section-sum');
+            if (!span) {
+                span = document.createElement('span');
+                span.className = 'settings-section-sum';
+                t.insertBefore(span, t.querySelector('.settings-section-chev'));
+            }
+            span.textContent = fn ? fn() : '';
+            var needs = (id === 'grp-subs' && !subKeys().subdl && !subKeys().subsource);
+            t.classList.toggle('attention', !!needs);
+        });
+    }
     function renderKeyQr(provider) {
         var el = document.getElementById(provider + '-key-qr');
         var urlEl = document.getElementById(provider + '-key-url');
         if (urlEl) urlEl.textContent = KEY_PAGES[provider].replace(/^https?:\/\//, '');
-        if (!el || typeof qrcode === 'undefined') return;
-        try {
-            var qr = qrcode(0, 'M');
-            qr.addData(KEY_PAGES[provider]);
-            qr.make();
-            el.innerHTML = '<img alt="" style="width:100%;height:100%;image-rendering:pixelated" src="' +
-                           qr.createDataURL(4, 4) + '">';
-        } catch (e) { el.textContent = ''; }
+        drawQr(el, KEY_PAGES[provider], 4);
     }
     function refreshSubKeysUi() {
         var el = document.getElementById('sub-saved-count');
@@ -4516,6 +4614,47 @@
     }
     /* One cheap call per site: a typed key is proved before a search needs
      * it, instead of failing as "no subtitles found" (1.0.6). */
+    /* Pulling the keys from the phone (1.0.6 §6). The phone page posts
+     * megatron-keys {...} on the same pairing topic the URL send uses, so
+     * nobody has to type a long key with a remote. The keys are never
+     * printed in full: only the first and last characters show. */
+    function pullKeysFromPhone() {
+        var el = document.getElementById('sub-keys-pull-value');
+        if (typeof UrlDrop === 'undefined' || !UrlDrop.fetchLatest) {
+            if (el) el.textContent = I18n.t('subs.pullNone');
+            return;
+        }
+        if (el) el.textContent = I18n.t('subs.pullWaiting');
+        UrlDrop.fetchLatest(function (err, msg) {
+            var keys = (!err && UrlDrop.parseKeys) ? UrlDrop.parseKeys(msg) : null;
+            if (!keys) {
+                if (el) el.textContent = I18n.t('subs.pullNone');
+                UI.toast(I18n.t('subs.pullNone'));
+                return;
+            }
+            var parts = [];
+            if (keys.subdl)     parts.push('SubDL ' + maskedKey(keys.subdl));
+            if (keys.subsource) parts.push('SubSource ' + maskedKey(keys.subsource));
+            openPicker(I18n.t('subs.pullTitle'), [
+                { code: 'save',   name: I18n.t('subs.pullSave') },
+                { code: 'cancel', name: I18n.t('common.cancel') }
+            ], null, function (code) {
+                if (code !== 'save') {
+                    if (el) el.textContent = I18n.t('subs.pullHint');
+                    return;
+                }
+                if (keys.subdl)     Settings.set('subdlKey', keys.subdl);
+                if (keys.subsource) Settings.set('subsourceKey', keys.subsource);
+                /* One use only: a fresh code means a stale phone page can no
+                 * longer post into this TV. */
+                if (UrlDrop.newCode) UrlDrop.newCode();
+                wireSubtitleSettings();
+                if (typeof renderQrHub === 'function') renderQrHub();
+                if (el) el.textContent = I18n.t('subs.pullSaved');
+                UI.toast(I18n.t('subs.pullSaved'));
+            }, null, null, parts.join('  ·  '));
+        });
+    }
     function testSubKeys() {
         var keys = subKeys();
         var el = document.getElementById('sub-keys-test-value');

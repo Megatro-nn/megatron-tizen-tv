@@ -413,6 +413,10 @@
                 <div class="settings-label" data-i18n="subs.testKeys">Test keys</div>
                 <div class="settings-value" id="sub-keys-test-value" data-i18n="subs.notTested">Not tested</div>
             </button>
+            <button class="settings-row" data-action="sub-keys-pull">
+                <div class="settings-label" data-i18n="subs.pullKeys">Get keys from your phone</div>
+                <div class="settings-value" id="sub-keys-pull-value" data-i18n="subs.pullHint">Type them once on the phone page</div>
+            </button>
             <button class="settings-row" data-action="sub-clear-saved">
                 <div class="settings-label" data-i18n="subs.savedLabel">Downloaded subtitles</div>
                 <div class="settings-value" id="sub-saved-count" data-i18n="subs.noSaved">None saved</div>
@@ -623,6 +627,56 @@
         <div class="cast-hint" data-i18n="cast.apps">Phone app for Android and iPhone: github.com/Megatro-nn/megatrontizentv-send-to</div>
         <div class="cast-warn" data-i18n="cast.keepPrivate">Keep this code private. Anyone who has it can send links to your TV. Do not post it or share screenshots of it.</div>
         <button class="settings-row" data-action="setting-new-code"><span class="settings-label" data-i18n="cast.newCode">Make a new code</span></button>
+
+        <button class="settings-section-toggle" data-toggle="grp-qr" aria-expanded="false">
+            <span class="settings-section-title" data-i18n="settings.secQrHub">Phone &amp; QR codes</span>
+            <span class="settings-section-chev" aria-hidden="true">▸</span>
+        </button>
+        <div class="settings-group is-collapsed" id="grp-qr">
+            <div class="settings-qr-row" id="qr-row-pair">
+                <button class="settings-row" data-action="qr-toggle" data-qr="pair">
+                    <div class="settings-label" data-i18n="qr.pair">Pair with phone</div>
+                    <div class="settings-value" id="qr-pair-state"></div>
+                </button>
+                <div class="settings-qr-body hidden" id="qr-body-pair">
+                    <div class="settings-keyqr-code settings-keyqr-big" id="qr-code-pair"></div>
+                    <div class="settings-hint">
+                        <span data-i18n="qr.pairHint">Scan with the phone camera, or type this code in Megatron Send.</span>
+                        <div class="settings-qr-code-digits" id="qr-pair-code"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="settings-qr-row" id="qr-row-subdl">
+                <button class="settings-row" data-action="qr-toggle" data-qr="subdl">
+                    <div class="settings-label" data-i18n="qr.subdlKey">SubDL key page</div>
+                    <div class="settings-value" data-i18n="qr.show">Show QR code</div>
+                </button>
+                <div class="settings-qr-body hidden" id="qr-body-subdl">
+                    <div class="settings-keyqr-code settings-keyqr-big" id="qr-code-subdl"></div>
+                    <div class="settings-hint"><span class="pair-emph" id="qr-url-subdl"></span></div>
+                </div>
+            </div>
+            <div class="settings-qr-row" id="qr-row-subsource">
+                <button class="settings-row" data-action="qr-toggle" data-qr="subsource">
+                    <div class="settings-label" data-i18n="qr.subsourceKey">SubSource key page</div>
+                    <div class="settings-value" data-i18n="qr.show">Show QR code</div>
+                </button>
+                <div class="settings-qr-body hidden" id="qr-body-subsource">
+                    <div class="settings-keyqr-code settings-keyqr-big" id="qr-code-subsource"></div>
+                    <div class="settings-hint"><span class="pair-emph" id="qr-url-subsource"></span></div>
+                </div>
+            </div>
+            <div class="settings-qr-row" id="qr-row-project">
+                <button class="settings-row" data-action="qr-toggle" data-qr="project">
+                    <div class="settings-label" data-i18n="qr.project">Project page</div>
+                    <div class="settings-value" data-i18n="qr.show">Show QR code</div>
+                </button>
+                <div class="settings-qr-body hidden" id="qr-body-project">
+                    <div class="settings-keyqr-code settings-keyqr-big" id="qr-code-project"></div>
+                    <div class="settings-hint"><span class="pair-emph" id="qr-url-project"></span></div>
+                </div>
+            </div>
+        </div>
 
         <button class="settings-section-toggle" data-toggle="grp-backup" aria-expanded="false">
             <span class="settings-section-title" data-i18n="backup.section">Backup</span>

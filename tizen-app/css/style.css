@@ -1995,3 +1995,37 @@ html[data-view="view-player"] #global-clock { display: none; }
     border-radius: 8px;
     padding: 4px;
 }
+
+/* ── Section headers carry their state (1.0.6 §6) ───────────────────── */
+.settings-section-sum {
+    margin-left: auto;
+    margin-right: 12px;
+    font-size: 15px;
+    color: var(--fg-mute);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 45%;
+}
+.settings-section-toggle { display: flex; align-items: center; width: 100%; }
+.settings-section-toggle.attention::after {
+    content: '';
+    flex: 0 0 auto;
+    width: 10px; height: 10px;
+    margin-right: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+.settings-qr-body {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 8px 0 22px;
+}
+.settings-keyqr-big { width: 180px; height: 180px; }
+.settings-qr-code-digits {
+    margin-top: 10px;
+    font-size: 30px;
+    letter-spacing: .16em;
+    color: var(--fg);
+}

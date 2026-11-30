@@ -89,6 +89,12 @@ footer{text-align:center;color:var(--mute);font-size:12px;padding-top:18px}foote
 </section>
 
 <section class="card hide" id="recentCard">
+  <h2>Subtitle keys <span class="lnk">optional</span></h2>
+  <p class="hint">Type a key once here instead of with the TV remote. The TV takes it from Settings &rarr; Subtitles &rarr; Get keys from your phone.</p>
+  <input id="kdl" type="password" autocomplete="off" spellcheck="false" placeholder="SubDL key">
+  <input id="ksrc" type="password" autocomplete="off" spellcheck="false" placeholder="SubSource key">
+  <button class="o" id="sendkeys" type="button">Send keys to TV</button>
+
   <h2>Recently sent <button class="lnk" id="clear" type="button">Clear</button></h2>
   <div id="recent"></div>
 </section>
@@ -158,6 +164,24 @@ footer{text-align:center;color:var(--mute);font-size:12px;padding-top:18px}foote
     var i = e.target.dataset.r; if (i !== undefined) send(load(LS_R)[+i]);
   });
   $('clear').addEventListener('click', function () { save(LS_R, []); render(); });
+
+  $('sendkeys').addEventListener('click', function () {
+    if (!code) { setStatus('Pair with your TV first', 'bad'); return; }
+    var a = ($('kdl').value || '').trim(), b = ($('ksrc').value || '').trim();
+    if (!a && !b) { setStatus('Type at least one key', 'bad'); $('kdl').focus(); return; }
+    setStatus('Sending keys\u2026', '');
+    fetch(NTFY + '/' + encodeURIComponent('megatron-' + code), {
+      method: 'POST',
+      body: 'megatron-keys ' + JSON.stringify({ subdl: a, subsource: b }),
+      headers: { 'Title': 'Megatron keys' }
+    })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        setStatus('Keys sent. On the TV open Settings \u2192 Subtitles \u2192 Get keys from your phone.', 'ok');
+        $('kdl').value = ''; $('ksrc').value = '';
+      })
+      .catch(function (e) { setStatus('Failed to send keys (' + e.message + ')', 'bad'); });
+  });
 
   function pull(text) { var m = /(https?|rtsp|rtmp):\/\/\S+/.exec(text || ''); return (m ? m[0] : (text || '')).trim(); }
 
