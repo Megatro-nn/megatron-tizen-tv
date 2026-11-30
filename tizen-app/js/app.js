@@ -441,6 +441,7 @@
             case 'setting-sub-download-lang': openLangPicker('subDownloadLang', I18n.t('settings.subDownloadLang'), subLangOptions()); break;
             case 'sub-keys-test':      testSubKeys(); break;
             case 'sub-keys-pull':      pullKeysFromPhone(); break;
+            case 'reset-section':      resetSection(el.getAttribute('data-group')); break;
             case 'qr-toggle':          toggleQr(el.getAttribute('data-qr')); break;
             case 'sub-clear-saved':    clearSavedSubtitles(); break;
             case 'setting-subtitle-outline':  openSubtitlePicker('subtitleOutline',  I18n.t('settings.subOutline'),  SubtitleStyle.forOutline());  break;
@@ -3323,6 +3324,7 @@
         renderPairingBlock();
         renderTvInfo();
         refreshSubKeysUi();
+        ensureSectionResetRows();
         renderSectionSummaries();
         renderQrHub();
         var openId = Settings.get('settingsOpenGroup');
@@ -4561,6 +4563,55 @@
     /* A one-line state for each section header, so the state is checkable
      * without opening anything, plus a dot when something inside wants the
      * user (no key set is the first case) (1.0.6 §6). */
+    /* Which settings each Settings section owns, so "Reset this section"
+     * puts back only those (1.0.6).  Sections not listed here (SMB, WebDAV,
+     * media server, QR codes, backup, debugging) keep no settings of their
+     * own, so they get no reset row. */
+    var SECTION_KEYS = {
+        'grp-settings.secPlayback':    ['resumeMode', 'autoPlay', 'repeatMode', 'shuffle',
+                                        'aspectMode', 'timeMode', 'skipShort', 'skipLong'],
+        'grp-settings.secAudioSub':    ['audioLang', 'subtitleLang', 'subtitleLang2'],
+        'grp-subs':                    ['subDownloadLang', 'subdlKey', 'subsourceKey'],
+        'grp-settings.subAppearance':  ['subtitleSize', 'subtitleFont', 'subtitleColor',
+                                        'subtitleWeight', 'subtitlePosition', 'subtitleBg',
+                                        'subtitleOutline', 'subtitleShadow', 'subtitleOpacity'],
+        'grp-settings.secBrowsing':    ['browseFilter', 'showHidden', 'folderPlayRows',
+                                        'slideshowSeconds'],
+        'grp-settings.secAppearance':  ['theme', 'accent', 'textSize', 'background', 'fanart'],
+        'grp-settings.secGeneral':     ['uiLanguage', 'startScreen', 'clockFormat', 'recentHistory'],
+        'grp-settings.secNetwork':     ['networkAccess', 'localRelay', 'smartRouting']
+    };
+    /* A reset row at the end of each section that owns settings. */
+    function ensureSectionResetRows() {
+        var groups = document.querySelectorAll('#view-settings .settings-group[id]');
+        Array.prototype.forEach.call(groups, function (g) {
+            if (!SECTION_KEYS[g.id] || g.querySelector('.settings-row-reset')) return;
+            var b = document.createElement('button');
+            b.className = 'settings-row settings-row-reset';
+            b.setAttribute('data-action', 'reset-section');
+            b.setAttribute('data-group', g.id);
+            var l = document.createElement('div');
+            l.className = 'settings-label';
+            l.textContent = I18n.t('settings.resetSection');
+            b.appendChild(l);
+            g.appendChild(b);
+        });
+    }
+    function resetSection(groupId) {
+        var keys = SECTION_KEYS[groupId];
+        if (!keys) return;
+        openPicker(I18n.t('settings.resetSection'), [
+            { code: 'yes', name: I18n.t('settings.resetYes') },
+            { code: 'no',  name: I18n.t('common.cancel') }
+        ], null, function (code) {
+            if (code !== 'yes') return;
+            keys.forEach(function (k) { Settings.reset(k); });
+            refreshSubKeysUi();
+            renderSectionSummaries();
+            if (typeof renderQrHub === 'function') renderQrHub();
+            UI.toast(I18n.t('settings.resetDone'));
+        }, null, null, I18n.t('settings.resetHint'));
+    }
     var SECTION_SUMMARY = {
         'grp-subs': function () {
             var k = subKeys(), have = (k.subdl ? 1 : 0) + (k.subsource ? 1 : 0);
@@ -4764,7 +4815,11 @@
     /* Ask both sites for `name` and show what comes back.  The answer is
      * kept for 24 hours per video and language: re-opening a film used to
      * spend the free daily quota again on every try (1.0.6). */
+    /* Every search carries a number; a newer search, or Back, makes the old
+     * one stale so its answer is dropped instead of opening a list (1.0.6). */
+    var subSearchToken = 0;
     function searchSubtitles(name) {
+        var token = ++subSearchToken;
         var keys = subKeys(), lang = subLanguage();
         var videoKey = SubStore.key(state.playingUri);
         var cached = null;
@@ -4776,6 +4831,7 @@
         UI.toast(I18n.t('subs.searching'));
         SubSearch.search({ name: name, lang: lang, subdlKey: keys.subdl, subsourceKey: keys.subsource },
             function (err, list, notes) {
+                if (token !== subSearchToken) return;    // left behind meanwhile
                 notes = notes || [];
                 if (err || !list || !list.length) { offerSubName(name, notes); return; }
                 try { SubCache.put(videoKey, lang, list, notes); } catch (e) {}
@@ -5295,6 +5351,10 @@
                 if (state.view === 'player' && !errorUp) { toggleInfoTab(); return true; }
                 return false;
             case K.BACK:
+                /* Leaving the screen abandons a subtitle search still on its
+                 * way, so a result can never pop up over something else
+                 * (1.0.6). */
+                subSearchToken++;
                 if (pickerOpen)                 { closePicker();     return true; }
                 if (trackMenuOpen)              { closeTrackMenu();  return true; }
                 // A dead channel is routine in an IPTV list: back to the list,

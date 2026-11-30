@@ -657,5 +657,9 @@
   "subs.pullNone": "Nothing from your phone yet",
   "subs.pullTitle": "Keys found on your phone",
   "subs.pullSave": "Save these keys",
-  "subs.pullSaved": "Keys saved"
+  "subs.pullSaved": "Keys saved",
+  "settings.resetSection": "Reset this section",
+  "settings.resetYes": "Reset",
+  "settings.resetDone": "Section reset",
+  "settings.resetHint": "Puts every setting in this section back to its stock value. A new theme or app language shows after reopening the app."
 }

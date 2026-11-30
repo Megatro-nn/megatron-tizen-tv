@@ -126,7 +126,16 @@ var Settings = (function () {
     function get(k)     { return load()[k]; }
     function setItem(k, v) { load(); cache[k] = v; save(); }
 
-    return { get: get, set: setItem };
+    /* Put one key back to the value it has on a fresh install.  Used by the
+     * "Reset this section" rows in Settings (1.0.6).  urlDropCode is never
+     * reset: that would unpair every phone that had scanned the QR. */
+    function reset(k) {
+        if (k === 'urlDropCode') return;
+        if (!(k in defaults)) return;
+        setItem(k, defaults[k]);
+    }
+
+    return { get: get, set: setItem, reset: reset, has: function (k) { return k in defaults; } };
 })();
 
 
