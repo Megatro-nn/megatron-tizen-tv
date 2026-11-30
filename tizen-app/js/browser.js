@@ -228,6 +228,21 @@ var Browser = (function () {
         return file && file.parent ? file.parent : null;
     }
 
+    /* The parent of a path, cut from the path itself.
+     *
+     * parentOf() asks the TV for the File object's .parent, and some firmwares
+     * hand back null there (Ahmed's TV, 1.0.5): every Back from a USB subfolder
+     * then fell through to the storage list instead of the folder above.  The
+     * path is always there, so it can be trimmed instead.  Returns '' when
+     * there is nothing above (a drive root, or a bare '/'). */
+    function parentPath(fullPath) {
+        var p = String(fullPath || '').replace(/\/+$/, '');
+        if (!p || p === '/') return '';
+        var i = p.lastIndexOf('/');
+        if (i < 0) return '';
+        return i === 0 ? '/' : p.slice(0, i);
+    }
+
     /* Build the URI to hand to the player for a local File.  We use tizen's
      * own toURI() — file:///opt/media/USBDriveXX/... — which the WebView's
      * HTML5 <video> element can load (AVPlay can't on this firmware). */
@@ -409,6 +424,7 @@ var Browser = (function () {
         listRoots:        listRoots,
         listDir:          listDir,
         parentOf:         parentOf,
+        parentPath:       parentPath,
         avplayURI:        avplayURI,
         isMedia:          isMedia,
         isSubtitle:       isSubtitle,

@@ -1947,9 +1947,37 @@
     /* Go up a level, with the cursor on the folder that was listed. */
     function browseUp() {
         if (state.browseAtRoot) { backToHome(); return; }
-        var p = Browser.parentOf(state.browseDir);
-        if (!p) { openBrowserAtRoot(state.browseDir && state.browseDir.fullPath); return; }
-        listInto(p, Browser.avplayURI(state.browseDir));
+        var dir = state.browseDir;
+        var p = Browser.parentOf(dir);
+        if (p) { listInto(p, Browser.avplayURI(dir)); return; }
+        /* The TV gave us no parent (Ahmed's TV, 1.0.5: listFiles() results
+         * carry a null .parent, the same family of divergence as USB_DEVICE in
+         * 1.0.4), so every Back from a subfolder dropped all the way to the
+         * storage list.  Cut the parent out of the folder's own path and open
+         * that instead, so Back lands on the folder just left. */
+        var dirPath = dir && dir.fullPath;
+        var upPath = Browser.parentPath(dirPath);
+        var rootPath = state.browseRoot && state.browseRoot.fullPath
+            ? String(state.browseRoot.fullPath).replace(/\/+$/, '') : '';
+        /* Nothing to work from, the step above the drive we came from, or a
+         * drive root we never recorded: the storage list, as before.  Never a
+         * dead Back. */
+        if (!dirPath || !upPath || upPath === '/' || !rootPath ||
+            upPath.length < rootPath.length) {
+            openBrowserAtRoot(dirPath);
+            return;
+        }
+        try {
+            tizen.filesystem.resolve(upPath, function (up) {
+                // A newer listing may have replaced this one meanwhile.
+                if (state.view !== 'browse' || state.browseDir !== dir) return;
+                if (!up || !up.isDirectory) { openBrowserAtRoot(dirPath); return; }
+                listInto(up, Browser.avplayURI(dir));
+            }, function () {
+                if (state.view !== 'browse' || state.browseDir !== dir) return;
+                openBrowserAtRoot(dirPath);
+            }, 'r');
+        } catch (e) { openBrowserAtRoot(dirPath); }
     }
 
     function openRecent() {
