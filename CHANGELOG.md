@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.5
+
+- Fixed: choosing a subtitle from the list now loads it. Pressing OK moved the cursor to the play button and paused the film instead, because the player handled the key before the list did; the list now owns the remote while it is up.
+- The list stays open while the subtitle downloads and closes when it lands, so a failure leaves the other releases to try instead of starting over.
+- The name sent to SubDL and SubSource is now cleaned fully automatically: site tags (`[EgyBest]`), brackets, the year, quality, codec, audio tags (`DTS-X`, `DDP5.1`) and the release group after the last dash come off, and the extension never goes. Nothing to set up.
+- "Change the name" in the list, and on the screen shown when nothing is found: type a name with the TV keyboard. It is remembered for that video and used from then on.
+- "Language: …" in the same list: change the subtitle search language without leaving the player. It is the same setting the Settings screen shows.
+
 ## 1.0.4
 
 - Fixed: stopping a video in its last 10% now shows as watched as soon as the folder comes back. The mark was being written a moment after the list was drawn, so the row looked unfinished until the folder was opened again.

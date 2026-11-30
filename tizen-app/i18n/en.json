@@ -603,5 +603,13 @@
   "subs.failed": "The subtitle could not be loaded",
   "subs.noKey": "Add a SubDL or SubSource key in Settings first",
   "subs.noLang": "Choose a subtitle language in Settings first",
-  "subs.sameAsSubs": "Same as subtitles"
+  "subs.sameAsSubs": "Same as subtitles",
+  "subs.changeName": "Change the name",
+  "subs.nameTitle": "Name to search",
+  "subs.nameHint": "Film or episode name",
+  "subs.nameEmpty": "Type a name first"
+,
+  "subs.langRow": "Language: {0}",
+  "subs.langTitle": "Search language",
+  "subs.langSet": "Searching in {0}"
 }

@@ -354,3 +354,25 @@ test('the title queries step down a word at a time and stop at two', function ()
         ['Harry Potter And The Sorcerers Stone', 'Harry Potter And', 'Harry Potter']);
     assert.deepStrictEqual(SubSearch.titleQueries({ title: 'Inception' }), ['Inception']);
 });
+
+test('a release group after the last dash is not part of the title', function () {
+    var q = SubSearch.parse('Film.2019.1080p.BluRay.x264-GROUP.mkv');
+    assert.strictEqual(q.title, 'Film');
+    assert.strictEqual(q.year, 2019);
+    // A real hyphen in a title survives: only a tag before the dash is cut.
+    assert.strictEqual(SubSearch.parse('Spider-Man.2002.1080p.BluRay.x264-SPARKS.mkv').title, 'Spider Man');
+    assert.strictEqual(SubSearch.parse('Spider-Man.mkv').title, 'Spider Man');
+    // And the group does not count when two releases are compared.
+    assert.deepStrictEqual(SubSearch.tokens('Film.2019.1080p.BluRay.x264-GROUP.mkv'), ['film']);
+    assert.strictEqual(SubSearch.similarity('Film.2019.1080p.BluRay.x264-GROUP.mkv', 'Film.2019.1080p.WEB-DL'), 1);
+});
+
+test('the whole pile of junk comes off one name', function () {
+    var q = SubSearch.parse('[EgyBest] The.Matrix.1999.2160p.UHD.BluRay.REMUX.HDR.10bit.DDP5.1.Atmos-FraMeSToR.mkv');
+    assert.strictEqual(q.title, 'The Matrix');
+    assert.strictEqual(q.year, 1999);
+    assert.strictEqual(q.isTv, false);
+    assert.strictEqual(q.ext, 'mkv');
+    // The release name itself keeps its group: that is what SubDL matches on.
+    assert.strictEqual(q.base, 'The.Matrix.1999.2160p.UHD.BluRay.REMUX.HDR.10bit.DDP5.1.Atmos-FraMeSToR');
+});

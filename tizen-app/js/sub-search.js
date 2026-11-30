@@ -36,7 +36,7 @@ var SubSearch = (function () {
 
     var EXT_RE = /\.(mkv|mp4|avi|mov|m4v|webm|ts|m2ts|mpg|mpeg|wmv|flv|ogv|3gp)$/i;
     /* Release tags that say nothing about which film it is. */
-    var JUNK_RE = /^(?:\d{3,4}p|\d{3,4}x\d{3,4}|dl|[248]k|uhd|hdr|hdr10|dv|dolby|vision|bluray|blu-ray|brrip|bdrip|bdremux|remux|webrip|web-dl|webdl|web|hdrip|dvdrip|dvd|hdtv|pdtv|x264|x265|h264|h265|hevc|avc|xvid|divx|aac|ac3|eac3|dts|dtshd|truehd|atmos|ddp?5[ .]?1|10bit|8bit|proper|repack|extended|uncut|unrated|remastered|internal|limited|multi|dual|dubbed|subbed|subs?|hardsub|complete|season|s\d{1,2}(?:e\d{1,3})?|e\d{1,3}|ep\d{1,3}|part\d|cd\d|disc\d|sample)$/i;
+    var JUNK_RE = /^(?:\d{3,4}p|\d{3,4}x\d{3,4}|dl|[248]k|uhd|hdr|hdr10|dv|dolby|vision|bluray|blu-ray|brrip|bdrip|bdremux|remux|webrip|web-dl|webdl|web|hdrip|dvdrip|dvd|hdtv|pdtv|x264|x265|h264|h265|hevc|avc|xvid|divx|aac|ac3|eac3|dts|dtshd|truehd|atmos|ddp?5[ .]?1|ddp5|ddp|dd|10bit|8bit|proper|repack|extended|uncut|unrated|remastered|internal|limited|multi|dual|dubbed|subbed|subs?|hardsub|complete|season|s\d{1,2}(?:e\d{1,3})?|e\d{1,3}|ep\d{1,3}|part\d|cd\d|disc\d|sample|[1-7])$/i;
 
     /* Site and release-group tags say nothing about which film a file is:
      * [EgyBest], {rarbg}, (1080p).  The bracketed blocks go whole, a
@@ -50,10 +50,28 @@ var SubSearch = (function () {
         s = s.replace(/\(([^)]*)\)/g, function (m, inner) {
             return /^\s*(19|20)\d{2}\s*$/.test(inner) ? ' ' + inner + ' ' : ' ';
         });
+        // Audio tags written with a dash split into two words otherwise
+        // ('DTS-X' left an X in the title).
+        s = s.replace(/\bdts[- ]?(x|hd|hdma|ma|es)\b/gi, ' ');
         return s;
     }
     function isSiteWord(w) {
         return SITE_WORD_RE.test(String(w || '').replace(/[^a-z0-9]/gi, ''));
+    }
+    /* 'Film.2019.1080p.BluRay.x264-GROUP' → 'Film.2019.1080p.BluRay.x264': the
+     * release group after the last dash is not part of the name.  Only when
+     * the word before it is a release tag, so 'Spider-Man' keeps its name. */
+    function dropGroup(name) {
+        var segs = String(name || '').split(/[ ._]+/).filter(Boolean);
+        if (!segs.length) return String(name || '');
+        var last = segs[segs.length - 1], d = last.lastIndexOf('-');
+        if (d > 0) {
+            var before = last.slice(0, d), group = last.slice(d + 1);
+            if (/^[A-Za-z0-9]{2,16}$/.test(group) &&
+                (JUNK_RE.test(before) || (segs.length > 1 && JUNK_RE.test(segs[segs.length - 2]))))
+                segs[segs.length - 1] = before;
+        }
+        return segs.join('.');
     }
 
     /* 'Show.Name.S01E02.1080p.mkv' → { base, title: 'Show Name', season: 1,
@@ -79,6 +97,7 @@ var SubSearch = (function () {
         }
         // 'Film.2019.1080p' → title 'Film', year 2019.  The year only counts
         // when it stands alone: 1920x1080 is a picture size, not a year.
+        head = dropGroup(head);
         var parts = head.split(/[ ._-]+/), keep = [];
         for (var i = 0; i < parts.length; i++) {
             var p = parts[i];
@@ -98,8 +117,7 @@ var SubSearch = (function () {
     /* Words that carry no identity: compared away before two release names
      * are judged to be the same release. */
     function tokens(s) {
-        return stripTags(s)
-            .replace(EXT_RE, '')
+        return dropGroup(stripTags(s).replace(EXT_RE, ''))
             .toLowerCase()
             .split(/[^a-z0-9\u0600-\u06ff\u0590-\u05ff]+/)
             .filter(function (w) {
@@ -555,7 +573,7 @@ var SubSearch = (function () {
     }
 
     return {
-        parse: parse, tokens: tokens, similarity: similarity, stripTags: stripTags,
+        parse: parse, tokens: tokens, similarity: similarity, stripTags: stripTags, dropGroup: dropGroup,
         subdlLang: subdlLang, ssLang: ssLang,
         subdlUrl: subdlUrl, mapSubdl: mapSubdl, titleQueries: titleQueries,
         subdlSearch: subdlSearch,

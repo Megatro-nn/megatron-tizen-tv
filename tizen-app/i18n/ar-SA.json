@@ -603,5 +603,13 @@
   "subs.failed": "تعذّر تحميل الترجمة",
   "subs.noKey": "أضف مفتاح SubDL أو SubSource من الإعدادات أولاً",
   "subs.noLang": "اختر لغة الترجمة من الإعدادات أولاً",
-  "subs.sameAsSubs": "نفس لغة الترجمة"
+  "subs.sameAsSubs": "نفس لغة الترجمة",
+  "subs.changeName": "تغيير الاسم",
+  "subs.nameTitle": "الاسم المراد البحث عنه",
+  "subs.nameHint": "اسم الفيلم أو الحلقة",
+  "subs.nameEmpty": "اكتب اسمًا أولاً"
+,
+  "subs.langRow": "اللغة: {0}",
+  "subs.langTitle": "لغة البحث",
+  "subs.langSet": "البحث باللغة {0}"
 }

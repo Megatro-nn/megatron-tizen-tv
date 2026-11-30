@@ -453,7 +453,7 @@
             case 'setting-time-mode':     openAppearancePicker('timeMode',  'settings.timeMode',  TIME_KEYS, 'total'); break;
             case 'setting-skip-short':    openSkipPicker('skipShort', 'settings.skipShort', 10); break;
             case 'setting-skip-long':     openSkipPicker('skipLong',  'settings.skipLong',  30); break;
-            case 'picker-custom-save':    saveSkipCustom(); break;
+            case 'picker-custom-save':    if (subNameFor) saveSubName(); else saveSkipCustom(); break;
             case 'setting-background':    openBackgroundPicker(); break;
             case 'setting-fanart':        openAppearancePicker('fanart', 'settings.fanart', FANART_KEYS, 'subtle'); break;
             case 'bar-view':              openBrowseViewPicker(); break;
@@ -2995,6 +2995,15 @@
 
     /* ── OSD show/hide ────────────────────────────────────────────── */
     var osdHideTimer = null;
+    /* A picker or the track menu is on top of the player: the OSD appearing
+     * must not move the cursor into its own buttons (1.0.4.1 — OK on a
+     * subtitle row ended up on the play button). */
+    function overlayOpen() {
+        var p = document.getElementById('picker');
+        var t = document.getElementById('track-menu');
+        return !!((p && !p.classList.contains('hidden')) ||
+                  (t && !t.classList.contains('hidden')));
+    }
     function showOSD(visible) {
         // Music in the background: no OSD to show, and focusing its buttons
         // would pull the cursor out of the list the user is in.
@@ -3009,7 +3018,7 @@
             UI.refreshFocusables();
             // Auto-focus the play-pause button when the OSD first appears, so
             // Up/Down navigation has an anchor and ENTER activates something.
-            if (wasHidden) {
+            if (wasHidden && !overlayOpen()) {
                 var pp = document.getElementById('btn-playpause');
                 if (pp) UI.focusOn(pp);
             }
@@ -3366,7 +3375,7 @@
      * next Up or Down in Settings jumped to whatever lay nearest that
      * corner rather than the row below the one just changed (issue #149). */
     var pickerReturnTo = null;
-    function openPicker(title, options, currentValue, onPick) {
+    function openPicker(title, options, currentValue, onPick, keepOpen) {
         var had = document.querySelector('.focused');
         if (had && !had.closest('#picker')) pickerReturnTo = had;
         document.getElementById('picker-title').textContent = title;
@@ -3379,6 +3388,9 @@
             if (opt.code === currentValue) li.classList.add('active');
             li.addEventListener('click', function () {
                 onPick(opt.code);
+                // A caller that is still working behind the list (a subtitle
+                // download) keeps it up until it is done: 1.0.4.1.
+                if (typeof keepOpen === 'function' && keepOpen()) return;
                 closePicker();
             });
             ul.appendChild(li);
@@ -3392,11 +3404,22 @@
     function closePicker() {
         document.getElementById('picker').classList.add('hidden');
         document.getElementById('picker-custom-row').classList.add('hidden'); skipCustomFor = null;
+        subNameFor = null;
         pickerSetting = null;
         UI.refreshFocusables();
         var back = pickerReturnTo; pickerReturnTo = null;
         // Still on screen — the OSD may have faded, or the view changed.
-        if (back && back.offsetParent !== null) UI.focusOn(back);
+        if (back && back.offsetParent !== null) { UI.focusOn(back); return; }
+        /* Nothing to go back to (the menu it was opened from closed while the
+         * list was up).  Leaving the cursor on a hidden row is what sent the
+         * next key press to the player's play button (1.0.4.1), so put it on
+         * the player's own controls instead. */
+        UI.refreshFocusables();
+        if (state.view === 'player') {
+            var ctrl = document.querySelector('#osd-bottom .ctrl') ||
+                       document.querySelector('#osd-bottom button');
+            if (ctrl && ctrl.offsetParent !== null) UI.focusOn(ctrl);
+        }
     }
     function openLangPicker(settingKey, title, options) {
         pickerSetting = settingKey;
@@ -4243,8 +4266,13 @@
 
         document.getElementById('track-menu').classList.remove('hidden');
         UI.refreshFocusables();
+        /* A list opened from this menu owns the cursor while it is up: a
+         * re-render (a subtitle just added, say) must not take it back
+         * (1.0.4.1). */
+        var pickerUp = !document.getElementById('picker').classList.contains('hidden');
         // Switching tabs keeps the cursor on the tab; a re-render keeps the row the
         // user was on; otherwise the active track of this tab, else its first row.
+        if (pickerUp) return;
         if (keepOnTab) { var selTab = menuEl.querySelector('.panel-tab.sel'); if (selTab) UI.focusOn(selTab); return; }
         if (restoreTrackRowFocus(keepFocus)) return;
         var scope = '#track-menu .track-section[data-tab="' + tab + '"]';
@@ -4335,47 +4363,155 @@
         return String(name).split('/').pop();
     }
 
+    /* ── The name the sites are asked about (1.0.5) ──────────────────
+     * The file name is cleaned automatically (SubSearch.parse: site tags,
+     * brackets, year, quality, codec, release group, extension).  When that
+     * still misses — the film is titled differently on the site — a name can
+     * be typed once, and it is remembered for that video. */
+    var SUBNAME_KEY = 'vlctv_subname_v1';
+    var subNameFor = null;          // the callback waiting for a typed name
+    function subNames() {
+        try { return JSON.parse(localStorage.getItem(SUBNAME_KEY) || '{}') || {}; }
+        catch (e) { return {}; }
+    }
+    function subNameKey(uri) {
+        try { if (typeof UsbPaths !== 'undefined' && UsbPaths.key) return UsbPaths.key(uri); } catch (e) {}
+        return String(uri || '');
+    }
+    function subNameOf(uri) { return subNames()[subNameKey(uri)] || ''; }
+    function rememberSubName(uri, name) {
+        var m = subNames(), k = subNameKey(uri);
+        if (name) m[k] = name; else delete m[k];
+        try { localStorage.setItem(SUBNAME_KEY, JSON.stringify(m)); } catch (e) {}
+    }
+
     function findSubtitlesOnline() {
         var keys = subKeys();
         var lang = subLanguage();
         if (!keys.subdl && !keys.subsource) { UI.toast(I18n.t('subs.noKey')); return; }
         if (!lang) { UI.toast(I18n.t('subs.noLang')); return; }
-        var name = currentVideoName();
+        var name = subNameOf(state.playingUri) || currentVideoName();
         if (!name) return;
         /* These are third-party sites, so the Network access setting has a
          * say: on "no network" this offers to raise it first. */
         if (typeof NetworkAccess !== 'undefined' && NetworkAccess.check &&
             !NetworkAccess.check('https://api.subdl.com/', 'SubDL', findSubtitlesOnline)) return;
+        searchSubtitles(name);
+    }
+
+    /* Ask both sites for `name` and show what comes back. */
+    function searchSubtitles(name) {
+        var keys = subKeys(), lang = subLanguage();
         UI.toast(I18n.t('subs.searching'));
         SubSearch.search({ name: name, lang: lang, subdlKey: keys.subdl, subsourceKey: keys.subsource },
             function (err, list) {
-                if (err || !list || !list.length) { UI.toast(I18n.t('subs.none')); return; }
+                if (err || !list || !list.length) { offerSubName(name); return; }
                 var one = SubSearch.autoPick(list);
                 if (one) { applySubtitle(one, name, lang); return; }
-                var opts = list.slice(0, 30).map(function (c, i) {
+                var opts = list.slice(0, 20).map(function (c, i) {
                     return { code: String(i), name: SubSearch.label(c) };
                 });
+                /* The two escape hatches sit under the results, so the best
+                 * match is still the row the cursor starts on: the language
+                 * the search runs in, and the name it runs on (1.0.5). */
+                opts.push({ code: 'lang', name: I18n.t('subs.langRow', LanguageList.nameFor(lang)) });
+                opts.push({ code: 'edit', name: I18n.t('subs.changeName') });
+                /* The list stays up while the file downloads, so a failure
+                 * leaves the other releases to try (1.0.4.1). */
+                var picking = false;
                 openPicker(I18n.t('subs.pick'), opts, null, function (code) {
+                    if (picking) return;                 // one at a time
+                    // Deferred: openPicker closes the list right after this
+                    // callback, which would shut the keyboard's own list too.
+                    if (code === 'edit') { setTimeout(function () { askSubName(name); }, 0); return; }
+                    if (code === 'lang') { setTimeout(function () { askSubLang(name); }, 0); return; }
                     var c = list[parseInt(code, 10)];
-                    if (c) applySubtitle(c, name, lang);
-                });
+                    if (!c) return;
+                    picking = true;
+                    setPickerTitle(I18n.t('subs.downloading'));
+                    applySubtitle(c, name, lang, function (ok) {
+                        picking = false;
+                        if (ok) { closePicker(); return; }
+                        setPickerTitle(I18n.t('subs.pick'));
+                    });
+                }, function () { return picking; });
             });
     }
 
-    function applySubtitle(candidate, videoName, lang) {
-        UI.toast(I18n.t('subs.downloading'));
+    /* Nothing found: the usual reason is a name the sites read differently, so
+     * offer the keyboard instead of a dead end. */
+    function offerSubName(name) {
+        UI.toast(I18n.t('subs.none'));
+        var lang = subLanguage();
+        openPicker(I18n.t('subs.pick'), [
+            { code: 'lang', name: I18n.t('subs.langRow', LanguageList.nameFor(lang)) },
+            { code: 'edit', name: I18n.t('subs.changeName') }
+        ], null, function (code) {
+            if (code === 'edit') setTimeout(function () { askSubName(name); }, 0);
+            if (code === 'lang') setTimeout(function () { askSubLang(name); }, 0);
+        });
+    }
+
+    /* The language this search runs in, changed from the search itself: it is
+     * the same setting the Settings screen shows, so the choice sticks. */
+    function askSubLang(name) {
+        openPicker(I18n.t('subs.langTitle'), subLangOptions(), Settings.get('subDownloadLang') || '',
+            function (code) {
+                Settings.set('subDownloadLang', code);
+                refreshSettingsValues();
+                UI.toast(I18n.t('subs.langSet', LanguageList.nameFor(subLanguage())));
+                setTimeout(function () { searchSubtitles(name); }, 0);
+            });
+    }
+
+    /* The TV keyboard, in the picker's own text field. */
+    function askSubName(initial) {
+        openPicker(I18n.t('subs.nameTitle'), [], null, function () {});
+        subNameFor = function (typed) {
+            rememberSubName(state.playingUri, typed);
+            searchSubtitles(typed);
+        };
+        var row = document.getElementById('picker-custom-row');
+        var inp = document.getElementById('picker-custom');
+        row.classList.remove('hidden');
+        inp.value = initial || '';
+        inp.placeholder = I18n.t('subs.nameHint');
+        UI.refreshFocusables();
+        UI.focusOn(inp);
+    }
+    function saveSubName() {
+        var inp = document.getElementById('picker-custom');
+        var name = String(inp.value || '').replace(/\s+/g, ' ').trim();
+        if (!name) { UI.toast(I18n.t('subs.nameEmpty')); return; }
+        var cb = subNameFor; subNameFor = null;
+        closePicker();
+        if (cb) cb(name);
+    }
+
+    /* Swap the list's title while something is happening behind it.  It is
+     * also the guard that keeps the list open: see openPicker's keepOpen. */
+    function setPickerTitle(text) {
+        var h = document.getElementById('picker-title');
+        if (h && text) h.textContent = text;
+    }
+
+    /* cb(ok) once the subtitle is on screen, or false when it could not be
+     * downloaded or saved. */
+    function applySubtitle(candidate, videoName, lang, cb) {
+        if (!cb) UI.toast(I18n.t('subs.downloading'));
         var keys = subKeys();
         SubSearch.download(candidate, { name: videoName, lang: lang, subsourceKey: keys.subsource },
             function (err, got) {
-                if (err || !got) { UI.toast(I18n.t('subs.failed')); return; }
+                if (err || !got) { UI.toast(I18n.t('subs.failed')); if (cb) cb(false); return; }
                 SubStore.save(state.playingUri, got.text,
                     { name: got.name, lang: lang, provider: candidate.provider },
                     function (err2, entry) {
-                        if (err2 || !entry) { UI.toast(I18n.t('subs.failed')); return; }
+                        if (err2 || !entry) { UI.toast(I18n.t('subs.failed')); if (cb) cb(false); return; }
                         var index = Player.addExternalSubtitle({ name: entry.name, fullPath: entry.fullPath,
                                                                 ext: 'srt', lang: entry.lang });
                         selectSubtitleRow(entry, index);
                         UI.toast(I18n.t('subs.applied'));
+                        if (cb) cb(true);
                     });
             });
     }
@@ -4558,7 +4694,10 @@
             return true;
         }
 
-        if (code === K.IME_DONE && skipCustomFor && document.activeElement && document.activeElement.id === 'picker-custom') { saveSkipCustom(); return true; }
+        if (code === K.IME_DONE && document.activeElement && document.activeElement.id === 'picker-custom') {
+            if (subNameFor) { saveSubName(); return true; }
+            if (skipCustomFor) { saveSkipCustom(); return true; }
+        }
         if (state.view === 'url') {
             if (code === K.BACK) {
                 if (!document.getElementById('picker').classList.contains('hidden')) {
@@ -4610,6 +4749,7 @@
             // committed after a short pause in input, or instantly on OK.
             // BACK during a scrub cancels it without seeking.
             case K.UP:
+                if (pickerOpen) { UI.moveFocus('up'); return true; }
                 if (state.view === 'player' && !errorUp && !trackMenuOpen) {
                     if (!osdVisible) { flashOSD(); return true; }
                     UI.moveFocusCyclic(-1);
@@ -4623,6 +4763,7 @@
                 UI.moveFocus('up');
                 return true;
             case K.DOWN:
+                if (pickerOpen) { UI.moveFocus('down'); return true; }
                 if (state.view === 'player' && !errorUp && !trackMenuOpen) {
                     if (!osdVisible) { flashOSD(); return true; }
                     UI.moveFocusCyclic(+1);
@@ -4636,6 +4777,7 @@
                 UI.moveFocus('down');
                 return true;
             case K.LEFT:
+                if (pickerOpen) { UI.moveFocus('left'); return true; }
                 if (state.view === 'player' && !errorUp && !trackMenuOpen) {
                     scrubStep(-1, skipShortMs());
                     return true;
@@ -4645,6 +4787,7 @@
                 if (browseShowing() && !pickerOpen && forgetWatchedRow()) return true;
                 UI.moveFocus('left');  return true;
             case K.RIGHT:
+                if (pickerOpen) { UI.moveFocus('right'); return true; }
                 if (state.view === 'player' && !errorUp && !trackMenuOpen) {
                     scrubStep(+1, skipShortMs());
                     return true;
@@ -4656,6 +4799,12 @@
             case K.ENTER:
                 // Megatron: a USB row — short press opens, hold OK opens the menu.
                 if (hold) return true;
+                /* An open list owns OK: it sits on top of the player, the
+                 * track menu and the OSD.  Without this, OK with the OSD
+                 * hidden fell through to play/pause and pulled the cursor to
+                 * the play button, so a subtitle row could not be chosen at
+                 * all (Ahmed, 1.0.4.1). */
+                if (pickerOpen) { if (!UI.activateFocused()) flashOSD(); return true; }
                 if (state.view === 'browse' && !pickerOpen && holdOkStart()) return true;
                 // In player view: OK activates the focused OSD button if the OSD
                 // is up (so Stop / CC-Audio / etc. are reachable).  If the OSD
