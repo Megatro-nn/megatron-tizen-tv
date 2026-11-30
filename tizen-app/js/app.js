@@ -3375,7 +3375,12 @@
      * next Up or Down in Settings jumped to whatever lay nearest that
      * corner rather than the row below the one just changed (issue #149). */
     var pickerReturnTo = null;
+    /* Which list is up, counted.  A download started from one list can land
+     * after the user has opened another (a name to type, a language), and the
+     * late callback must not close that newer list (1.0.5 review). */
+    var pickerRun = 0;
     function openPicker(title, options, currentValue, onPick, keepOpen) {
+        pickerRun++;
         var had = document.querySelector('.focused');
         if (had && !had.closest('#picker')) pickerReturnTo = had;
         document.getElementById('picker-title').textContent = title;
@@ -4419,6 +4424,7 @@
                 /* The list stays up while the file downloads, so a failure
                  * leaves the other releases to try (1.0.4.1). */
                 var picking = false;
+                var run;
                 openPicker(I18n.t('subs.pick'), opts, null, function (code) {
                     if (picking) return;                 // one at a time
                     // Deferred: openPicker closes the list right after this
@@ -4431,10 +4437,13 @@
                     setPickerTitle(I18n.t('subs.downloading'));
                     applySubtitle(c, name, lang, function (ok) {
                         picking = false;
-                        if (ok) { closePicker(); return; }
+                        /* Only close the list this download was started
+                         * from: the user may have opened another since. */
+                        if (ok) { if (pickerRun === run) closePicker(); return; }
                         setPickerTitle(I18n.t('subs.pick'));
                     });
                 }, function () { return picking; });
+                run = pickerRun;
             });
     }
 
@@ -4500,13 +4509,23 @@
     function applySubtitle(candidate, videoName, lang, cb) {
         if (!cb) UI.toast(I18n.t('subs.downloading'));
         var keys = subKeys();
+        /* The video is fixed here, when the pick is made, not read again when
+         * the file lands.  A download takes seconds, and an episode ending or
+         * a track key can move the player on in that time; read late, the
+         * subtitle was saved against the wrong video and then loaded by
+         * itself every time that video was opened (Muse review, 1.0.5). */
+        var targetUri = state.playingUri;
         SubSearch.download(candidate, { name: videoName, lang: lang, subsourceKey: keys.subsource },
             function (err, got) {
                 if (err || !got) { UI.toast(I18n.t('subs.failed')); if (cb) cb(false); return; }
-                SubStore.save(state.playingUri, got.text,
+                SubStore.save(targetUri, got.text,
                     { name: got.name, lang: lang, provider: candidate.provider },
                     function (err2, entry) {
                         if (err2 || !entry) { UI.toast(I18n.t('subs.failed')); if (cb) cb(false); return; }
+                        /* Saved for the film it was picked for.  If something
+                         * else is playing now, stop there: putting it on the
+                         * new video would be the same mistake by another road. */
+                        if (state.playingUri !== targetUri) { if (cb) cb(false); return; }
                         var index = Player.addExternalSubtitle({ name: entry.name, fullPath: entry.fullPath,
                                                                 ext: 'srt', lang: entry.lang });
                         selectSubtitleRow(entry, index);
@@ -4737,6 +4756,19 @@
         // or perform seek shortcuts.
         var osdVisible = !document.getElementById('osd-bottom').classList.contains('hidden');
 
+        /* An open list owns the remote (Muse review, 1.0.5).  The track keys
+         * matter most: they change the file under a download that is still
+         * running, and the subtitle would then belong to the wrong video.
+         * Play, stop and seek behind a list are simply wrong. */
+        if (pickerOpen) {
+            switch (code) {
+                case K.PLAY: case K.PAUSE: case K.PLAYPAUSE: case K.STOP:
+                case K.CH_UP: case K.TRACK_NEXT: case K.CH_DOWN: case K.TRACK_PREV:
+                case K.REWIND: case K.FF:
+                    return true;
+            }
+        }
+
         switch (code) {
             // Player view key mapping (issue #28 part 2 + fast seeking):
             //   Up/Down  → cycle between OSD buttons (no-op when OSD hidden,
@@ -4804,7 +4836,20 @@
                  * hidden fell through to play/pause and pulled the cursor to
                  * the play button, so a subtitle row could not be chosen at
                  * all (Ahmed, 1.0.4.1). */
-                if (pickerOpen) { if (!UI.activateFocused()) flashOSD(); return true; }
+                if (pickerOpen) {
+                    /* The name field inside a list: OK is the press that makes
+                     * it editable and raises the keyboard, because it holds the
+                     * cursor read-only (UI.focusOn).  Without this the list
+                     * swallowed OK, so "Change the name" could only be typed on
+                     * a plugged-in keyboard (Muse review, 1.0.5). */
+                    var field = document.activeElement;
+                    if (isTextField(field) && field.id === 'picker-custom') {
+                        openKeyboardFor(field);
+                        return true;
+                    }
+                    if (!UI.activateFocused()) flashOSD();
+                    return true;
+                }
                 if (state.view === 'browse' && !pickerOpen && holdOkStart()) return true;
                 // In player view: OK activates the focused OSD button if the OSD
                 // is up (so Stop / CC-Audio / etc. are reachable).  If the OSD
