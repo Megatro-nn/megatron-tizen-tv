@@ -327,6 +327,9 @@ test('SubDL is asked again with fewer words when the title finds nothing', funct
     var no = { status: false, error: "can't find movie or tv" };
     SubSearch.setHttp(fakeHttp({
         'https://api.subdl.com/api/v1/subtitles?api_key=K1&file_name': no,
+        // The whole title answers "can't find" too; only a refusal of the key
+        // ends the chain early (1.0.6).
+        'https://api.subdl.com/api/v1/subtitles?api_key=K1&film_name=Harry%20Potter%20And%20The%20Sorcerers%20Stone': no,
         'https://api.subdl.com/api/v1/subtitles?api_key=K1&film_name=Harry%20Potter%20And&year=2001':
             { status: true, subtitles: [
                 { release_name: 'Harry.Potter.And.The.Sorcerers.Stone.2001.BluRay.1080p.x264', name: 'a.srt',

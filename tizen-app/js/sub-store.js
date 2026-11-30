@@ -136,6 +136,26 @@ var SubStore = (function () {
         attempt(0);
     }
 
+    /* ── the name typed for a video (1.0.6) ────────────────────────────
+     * A film the sites title differently can be searched by a typed name,
+     * remembered per video.  It lived in app.js beside this store's own
+     * map; both are subtitle data, so both live here now, and a backup
+     * carries them together. */
+    var NAME_KEY = 'vlctv_subname_v1';
+    function names() {
+        var s = store();
+        if (!s) return {};
+        try { return JSON.parse(s.getItem(NAME_KEY) || '{}') || {}; } catch (e) { return {}; }
+    }
+    function nameFor(uri) { return names()[key(uri)] || ''; }
+    function setNameFor(uri, name) {
+        var s = store();
+        if (!s) return;
+        var m = names(), k = key(uri);
+        if (name) m[k] = name; else delete m[k];
+        try { s.setItem(NAME_KEY, JSON.stringify(m)); } catch (e) {}
+    }
+
     /* For the settings screen: drop every saved subtitle file. */
     function clear(cb) {
         var map = all(), keys = Object.keys(map);
@@ -151,8 +171,9 @@ var SubStore = (function () {
         });
     }
 
-    return { KEY: KEY, key: key, hash: hash, fileNameFor: fileNameFor,
-             find: find, save: save, forget: forget, count: count, clear: clear };
+    return { KEY: KEY, NAME_KEY: NAME_KEY, key: key, hash: hash, fileNameFor: fileNameFor,
+             find: find, save: save, forget: forget, count: count, clear: clear,
+             nameFor: nameFor, setNameFor: setNameFor };
 })();
 
 // Ignored by the Tizen/browser build; lets Node tests drive the module.

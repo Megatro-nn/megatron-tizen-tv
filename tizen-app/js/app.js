@@ -179,8 +179,10 @@
             var grp = document.getElementById(t.getAttribute('data-toggle'));
             if (!grp) return;
             var opening = grp.classList.contains('is-collapsed');
-            grp.classList.toggle('is-collapsed', !opening);
-            t.setAttribute('aria-expanded', opening ? 'true' : 'false');
+            if (opening) { openSettingsSection(grp.id); return; }
+            grp.classList.add('is-collapsed');
+            t.setAttribute('aria-expanded', 'false');
+            Settings.set('settingsOpenGroup', '');
             UI.refreshFocusables();
         });
 
@@ -429,6 +431,8 @@
             case 'setting-audio-lang':    openLangPicker('audioLang',    I18n.t('settings.audioLang'), LanguageList.forAudio());    break;
             case 'setting-subtitle-lang2': openLangPicker('subtitleLang2', I18n.t('settings.subtitleLang2'), LanguageList.forSubtitle2()); break;
             case 'setting-sub-download-lang': openLangPicker('subDownloadLang', I18n.t('settings.subDownloadLang'), subLangOptions()); break;
+            case 'sub-keys-test':      testSubKeys(); break;
+            case 'sub-clear-saved':    clearSavedSubtitles(); break;
             case 'setting-subtitle-outline':  openSubtitlePicker('subtitleOutline',  I18n.t('settings.subOutline'),  SubtitleStyle.forOutline());  break;
             case 'setting-subtitle-shadow':   openSubtitlePicker('subtitleShadow',   I18n.t('settings.subShadow'),   SubtitleStyle.forShadow());   break;
             case 'setting-subtitle-opacity':  openSubtitlePicker('subtitleOpacity',  I18n.t('settings.subOpacity'),  SubtitleStyle.forOpacity());  break;
@@ -3308,6 +3312,25 @@
         refreshSettingsValues();
         renderPairingBlock();
         renderTvInfo();
+        refreshSubKeysUi();
+        var openId = Settings.get('settingsOpenGroup');
+        if (openId) openSettingsSection(openId);
+    }
+    /* One section open at a time, and the last one opened is remembered: a
+     * settings screen of twelve open sections is a screen of scrolling on a
+     * TV (1.0.6). */
+    function openSettingsSection(id) {
+        var grp = document.getElementById(id);
+        if (!grp) return;
+        var all = document.querySelectorAll('#view-settings .settings-group[id]');
+        Array.prototype.forEach.call(all, function (g) {
+            var on = (g.id === id);
+            g.classList.toggle('is-collapsed', !on);
+            var t = document.querySelector('.settings-section-toggle[data-toggle="' + g.id + '"]');
+            if (t) t.setAttribute('aria-expanded', on ? 'true' : 'false');
+        });
+        Settings.set('settingsOpenGroup', id);
+        UI.refreshFocusables();
     }
     function refreshSettingsValues() {
         document.getElementById('setting-ui-lang-value').textContent       = uiLanguageName(Settings.get('uiLanguage'));
@@ -3407,35 +3430,92 @@
      * after the user has opened another (a name to type, a language), and the
      * late callback must not close that newer list (1.0.5 review). */
     var pickerRun = 0;
-    function openPicker(title, options, currentValue, onPick, keepOpen) {
+    /* headerOptions: rows that stay above the list (the subtitle search's
+     * language and name escapes).  note: one line under the list saying why
+     * a site is missing.  subTitle: the film the search is about, shown once
+     * instead of on every row (1.0.6). */
+    function openPicker(title, options, currentValue, onPick, keepOpen, headerOptions, note, subTitle) {
         pickerRun++;
         var had = document.querySelector('.focused');
         if (had && !had.closest('#picker')) pickerReturnTo = had;
         document.getElementById('picker-title').textContent = title;
+        var subEl = document.getElementById('picker-sub');
+        if (subEl) {
+            subEl.textContent = subTitle || '';
+            subEl.classList.toggle('hidden', !subTitle);
+        }
+        var head = document.getElementById('picker-head');
+        if (head) head.innerHTML = '';
         var ul = document.getElementById('picker-options');
         ul.innerHTML = '';
-        options.forEach(function (opt) {
-            var li = document.createElement('li');
-            li.tabIndex = 0;
-            li.textContent = opt.name;
-            if (opt.code === currentValue) li.classList.add('active');
-            li.addEventListener('click', function () {
-                onPick(opt.code);
-                // A caller that is still working behind the list (a subtitle
-                // download) keeps it up until it is done: 1.0.4.1.
-                if (typeof keepOpen === 'function' && keepOpen()) return;
-                closePicker();
-            });
-            ul.appendChild(li);
+        (headerOptions || []).forEach(function (opt) {
+            if (head) head.appendChild(pickerRow(opt, currentValue, onPick, keepOpen));
         });
+        options.forEach(function (opt) {
+            ul.appendChild(pickerRow(opt, currentValue, onPick, keepOpen));
+        });
+        var noteEl = document.getElementById('picker-note');
+        if (noteEl) {
+            noteEl.textContent = note || '';
+            noteEl.classList.toggle('hidden', !note);
+        }
         document.getElementById('picker').classList.remove('hidden');
         UI.refreshFocusables();
-        var first = document.querySelector('#picker .active') ||
+        /* The best match is still where the cursor starts; the header rows
+         * are one press up from it (1.0.6). */
+        var first = (options.length ? (document.querySelector('#picker-options .active') ||
+                                       document.querySelector('#picker-options li')) : null) ||
+                    document.querySelector('#picker-head li') ||
                     document.querySelector('#picker li, #picker button');
         if (first) UI.focusOn(first);
     }
+
+    /* One row: a plain string as before, or three parts (source badge, the
+     * release tail, the language meta) when the caller supplies them. */
+    function pickerRow(opt, currentValue, onPick, keepOpen) {
+        var li = document.createElement('li');
+        li.tabIndex = 0;
+        if (opt.code === currentValue) li.classList.add('active');
+        if (opt.badge) {
+            var b = document.createElement('span');
+            b.className = 'opt-badge';
+            b.textContent = opt.badge;
+            li.appendChild(b);
+        }
+        var n = document.createElement('span');
+        n.className = 'opt-name';
+        n.textContent = opt.name == null ? '' : opt.name;
+        li.appendChild(n);
+        if (opt.meta) {
+            var m = document.createElement('span');
+            m.className = 'opt-meta';
+            m.textContent = opt.meta;
+            li.appendChild(m);
+        }
+        /* A tail too long for two lines scrolls while the cursor is on it:
+         * the TV way to read a name that will not fit (1.0.6). */
+        li.addEventListener('focus', function () {
+            if (n.scrollWidth > n.clientWidth + 2) li.classList.add('marquee');
+        });
+        li.addEventListener('blur', function () { li.classList.remove('marquee'); });
+        li.addEventListener('click', function () {
+            onPick(opt.code);
+            // A caller that is still working behind the list (a subtitle
+            // download) keeps it up until it is done: 1.0.4.1.
+            if (typeof keepOpen === 'function' && keepOpen()) return;
+            closePicker();
+        });
+        return li;
+    }
     function closePicker() {
         document.getElementById('picker').classList.add('hidden');
+        document.getElementById('picker').classList.remove('side');
+        var head = document.getElementById('picker-head');
+        if (head) head.innerHTML = '';
+        var noteEl = document.getElementById('picker-note');
+        if (noteEl) { noteEl.textContent = ''; noteEl.classList.add('hidden'); }
+        var subEl = document.getElementById('picker-sub');
+        if (subEl) { subEl.textContent = ''; subEl.classList.add('hidden'); }
         document.getElementById('picker-custom-row').classList.add('hidden'); skipCustomFor = null;
         subNameFor = null;
         pickerSetting = null;
@@ -4293,6 +4373,23 @@
         });
         sUL.appendChild(findLi);
 
+        /* The undo for the feature's one irreversible act: a downloaded
+         * subtitle used to be re-applied on every open of that film, with no
+         * way out short of wiping the app's data (1.0.6). */
+        var savedSub = null;
+        try { savedSub = SubStore.find(state.playingUri); } catch (e) {}
+        if (savedSub) {
+            var rmLi = document.createElement('li');
+            rmLi.className = 'remove-subs';
+            rmLi.textContent = I18n.t('subs.removeSaved');
+            rmLi.addEventListener('click', function () {
+                try { SubStore.forget(state.playingUri); } catch (e) {}
+                closeTrackMenu();
+                UI.toast(I18n.t('subs.removedSaved'));
+            });
+            sUL.appendChild(rmLi);
+        }
+
         renderStyleRows();
         renderVideoRows();
         if (tab === 'info') renderFileInfo();
@@ -4332,29 +4429,13 @@
      * wins over one the build was made with, so the same build works for
      * someone else by typing their own. */
 
-    /* From js/sub-keys.json, when the build carries keys (a private test
-     * build does; the public one ships without any). */
-    var SUB_KEYS = { subdl: '', subsource: '' };
-
-    function loadSubKeys() {
-        try {
-            var x = new XMLHttpRequest();
-            x.open('GET', 'js/sub-keys.json', true);
-            x.onload = function () {
-                if (x.status !== 200 && x.status !== 0) return;
-                try {
-                    var j = JSON.parse(x.responseText);
-                    SUB_KEYS.subdl = String(j.subdl || '');
-                    SUB_KEYS.subsource = String(j.subsource || '');
-                } catch (e) {}
-            };
-            x.onerror = function () {};
-            x.send();
-        } catch (e) {}
-    }
+    /* No key is carried in the build any more (1.0.6).  A .wgt is a zip: a
+     * key inside it is readable by anyone who downloads the app, and every
+     * install would spend one person's free quota.  The two Settings fields
+     * are the only source, and they survive an update. */
     function subKeys() {
-        return { subdl:     Settings.get('subdlKey')     || SUB_KEYS.subdl,
-                 subsource: Settings.get('subsourceKey') || SUB_KEYS.subsource };
+        return { subdl:     Settings.get('subdlKey')     || '',
+                 subsource: Settings.get('subsourceKey') || '' };
     }
     /* What to ask for: the row in Settings, or the preferred subtitle
      * language when that row is left on "Same as subtitles". */
@@ -4368,16 +4449,99 @@
         return [{ code: '', name: I18n.t('subs.sameAsSubs') }]
             .concat(LanguageList.forSubtitle2().slice(1));
     }
+    /* Where each site keeps its key, for the QR on the settings row. */
+    var KEY_PAGES = {
+        subdl:     'https://subdl.com/developers',
+        subsource: 'https://subsource.net/api-docs'
+    };
+    function maskedKey(k) {
+        k = String(k || '');
+        return k ? '••••••••' + k.slice(-4) : '';
+    }
     function wireSubtitleSettings() {
-        loadSubKeys();
         [['subdl-key', 'subdlKey'], ['subsource-key', 'subsourceKey']].forEach(function (pair) {
             var el = document.getElementById(pair[0]);
             if (!el) return;
-            el.value = Settings.get(pair[1]) || '';
-            function keep() { Settings.set(pair[1], String(el.value || '').trim()); }
+            el.value = maskedKey(Settings.get(pair[1]));
+            el.setAttribute('data-masked', Settings.get(pair[1]) ? '1' : '');
+            /* The stored key is not on screen until the field is opened: a
+             * key in the clear on a TV is a key anyone in the room can
+             * photograph (1.0.6). */
+            el.addEventListener('focus', function () {
+                if (el.getAttribute('data-masked') === '1') {
+                    el.value = Settings.get(pair[1]) || '';
+                    el.setAttribute('data-masked', '');
+                }
+            });
+            function keep() {
+                var v = String(el.value || '').trim();
+                if (/^\u2022+/.test(v)) {   // the mask, not an edit
+                    el.value = maskedKey(Settings.get(pair[1]));
+                    el.setAttribute('data-masked', Settings.get(pair[1]) ? '1' : '');
+                    return;
+                }
+                Settings.set(pair[1], v);
+                el.value = maskedKey(v);
+                el.setAttribute('data-masked', v ? '1' : '');
+                var res = document.getElementById('sub-keys-test-value');
+                if (res) res.textContent = I18n.t('subs.testKeysHint');
+            }
             el.addEventListener('change', keep);
             el.addEventListener('blur', keep);
         });
+        refreshSubKeysUi();
+    }
+    function renderKeyQr(provider) {
+        var el = document.getElementById(provider + '-key-qr');
+        var urlEl = document.getElementById(provider + '-key-url');
+        if (urlEl) urlEl.textContent = KEY_PAGES[provider].replace(/^https?:\/\//, '');
+        if (!el || typeof qrcode === 'undefined') return;
+        try {
+            var qr = qrcode(0, 'M');
+            qr.addData(KEY_PAGES[provider]);
+            qr.make();
+            el.innerHTML = '<img alt="" style="width:100%;height:100%;image-rendering:pixelated" src="' +
+                           qr.createDataURL(4, 4) + '">';
+        } catch (e) { el.textContent = ''; }
+    }
+    function refreshSubKeysUi() {
+        var el = document.getElementById('sub-saved-count');
+        if (el) {
+            var n = 0;
+            try { n = SubStore.count(); } catch (e) {}
+            el.textContent = n ? I18n.t('subs.savedCount', n) : I18n.t('subs.noSaved');
+        }
+        renderKeyQr('subdl');
+        renderKeyQr('subsource');
+    }
+    /* One cheap call per site: a typed key is proved before a search needs
+     * it, instead of failing as "no subtitles found" (1.0.6). */
+    function testSubKeys() {
+        var keys = subKeys();
+        var el = document.getElementById('sub-keys-test-value');
+        UI.toast(I18n.t('subs.testing'));
+        var sites = [['subdl', keys.subdl], ['subsource', keys.subsource]];
+        var out = [], left = sites.length;
+        sites.forEach(function (pair) {
+            var name = pair[0] === 'subsource' ? I18n.t('subs.siteSubsource') : I18n.t('subs.siteSubdl');
+            SubSearch.testKey(pair[0], pair[1], function (res) {
+                out.push(I18n.t(res === 'ok' ? 'subs.testOk'
+                             : res === 'nokey' ? 'subs.testNoKey'
+                             : res === 'badkey' ? 'subs.testBad' : 'subs.testError', name));
+                if (--left > 0) return;
+                if (el) el.textContent = out.join(' · ');
+                UI.toast(out.join(' · '));
+            });
+        });
+    }
+    function clearSavedSubtitles() {
+        try {
+            SubStore.clear(function () {
+                SubCache.clear();
+                refreshSubKeysUi();
+                UI.toast(I18n.t('subs.cleared'));
+            });
+        } catch (e) { UI.toast(I18n.t('subs.cleared')); }
     }
     /* A subtitle downloaded for this video comes back with it next time. */
     function withSavedSubtitle(uri, subs) {
@@ -4401,27 +4565,53 @@
      * brackets, year, quality, codec, release group, extension).  When that
      * still misses — the film is titled differently on the site — a name can
      * be typed once, and it is remembered for that video. */
-    var SUBNAME_KEY = 'vlctv_subname_v1';
     var subNameFor = null;          // the callback waiting for a typed name
-    function subNames() {
-        try { return JSON.parse(localStorage.getItem(SUBNAME_KEY) || '{}') || {}; }
-        catch (e) { return {}; }
-    }
-    function subNameKey(uri) {
-        try { if (typeof UsbPaths !== 'undefined' && UsbPaths.key) return UsbPaths.key(uri); } catch (e) {}
-        return String(uri || '');
-    }
-    function subNameOf(uri) { return subNames()[subNameKey(uri)] || ''; }
-    function rememberSubName(uri, name) {
-        var m = subNames(), k = subNameKey(uri);
-        if (name) m[k] = name; else delete m[k];
-        try { localStorage.setItem(SUBNAME_KEY, JSON.stringify(m)); } catch (e) {}
+    /* The typed name lives with the downloaded subtitles now: both are
+     * subtitle data, and a backup carries them together (1.0.6). */
+    function subNameOf(uri) { return SubStore.nameFor(uri); }
+    function rememberSubName(uri, name) { SubStore.setNameFor(uri, name); }
+
+    /* Why a site is missing, in words.  The search has always known
+     * (SubSearch.search returns notes); the screen threw them away, so every
+     * failure looked like "No subtitles found" (1.0.6). */
+    var NOTE_KEYS = {
+        'subdl:nokey':         'subs.noteSubdlNoKey',
+        'subdl:nolang':        'subs.noteSubdlNoLang',
+        'subdl:none':          'subs.noteSubdlNone',
+        'subdl:badkey':        'subs.noteSubdlBadKey',
+        'subdl:error':         'subs.noteSubdlError',
+        'subsource:nokey':     'subs.noteSubsourceNoKey',
+        'subsource:nolang':    'subs.noteSubsourceNoLang',
+        'subsource:nomatch':   'subs.noteSubsourceNoMatch',
+        'subsource:badkey':    'subs.noteSubsourceBadKey',
+        'subsource:error':     'subs.noteSubsourceError',
+        'timeout':             'subs.noteTimeout'
+    };
+    function subNoteText(notes) {
+        var out = [];
+        (notes || []).forEach(function (n) {
+            var k = NOTE_KEYS[n];
+            if (!k) return;
+            var text = I18n.t(k);
+            if (out.indexOf(text) < 0) out.push(text);
+        });
+        return out.join(' · ');
     }
 
     function findSubtitlesOnline() {
         var keys = subKeys();
         var lang = subLanguage();
-        if (!keys.subdl && !keys.subsource) { UI.toast(I18n.t('subs.noKey')); return; }
+        if (!keys.subdl && !keys.subsource) {
+            /* No key is a door, not a dead end: one press takes the user to
+             * the two fields (1.0.6). */
+            openPicker(I18n.t('subs.noKeyTitle'), [
+                { code: 'settings', name: I18n.t('subs.openKeySettings') },
+                { code: 'cancel',   name: I18n.t('common.cancel') }
+            ], null, function (code) {
+                if (code === 'settings') setTimeout(openKeySettings, 0);
+            });
+            return;
+        }
         if (!lang) { UI.toast(I18n.t('subs.noLang')); return; }
         var name = subNameOf(state.playingUri) || currentVideoName();
         if (!name) return;
@@ -4432,61 +4622,121 @@
         searchSubtitles(name);
     }
 
-    /* Ask both sites for `name` and show what comes back. */
+    /* Ask both sites for `name` and show what comes back.  The answer is
+     * kept for 24 hours per video and language: re-opening a film used to
+     * spend the free daily quota again on every try (1.0.6). */
     function searchSubtitles(name) {
         var keys = subKeys(), lang = subLanguage();
+        var videoKey = SubStore.key(state.playingUri);
+        var cached = null;
+        try { cached = SubCache.get(videoKey, lang); } catch (e) {}
+        if (cached && cached.list && cached.list.length) {
+            showSubResults(cached.list, cached.notes || [], name, lang);
+            return;
+        }
         UI.toast(I18n.t('subs.searching'));
         SubSearch.search({ name: name, lang: lang, subdlKey: keys.subdl, subsourceKey: keys.subsource },
-            function (err, list) {
-                if (err || !list || !list.length) { offerSubName(name); return; }
-                var one = SubSearch.autoPick(list);
-                if (one) { applySubtitle(one, name, lang); return; }
-                var opts = list.slice(0, 20).map(function (c, i) {
-                    return { code: String(i), name: SubSearch.label(c) };
-                });
-                /* The two escape hatches sit under the results, so the best
-                 * match is still the row the cursor starts on: the language
-                 * the search runs in, and the name it runs on (1.0.5). */
-                opts.push({ code: 'lang', name: I18n.t('subs.langRow', LanguageList.nameFor(lang)) });
-                opts.push({ code: 'edit', name: I18n.t('subs.changeName') });
-                /* The list stays up while the file downloads, so a failure
-                 * leaves the other releases to try (1.0.4.1). */
-                var picking = false;
-                var run;
-                openPicker(I18n.t('subs.pick'), opts, null, function (code) {
-                    if (picking) return;                 // one at a time
-                    // Deferred: openPicker closes the list right after this
-                    // callback, which would shut the keyboard's own list too.
-                    if (code === 'edit') { setTimeout(function () { askSubName(name); }, 0); return; }
-                    if (code === 'lang') { setTimeout(function () { askSubLang(name); }, 0); return; }
-                    var c = list[parseInt(code, 10)];
-                    if (!c) return;
-                    picking = true;
-                    setPickerTitle(I18n.t('subs.downloading'));
-                    applySubtitle(c, name, lang, function (ok) {
-                        picking = false;
-                        /* Only close the list this download was started
-                         * from: the user may have opened another since. */
-                        if (ok) { if (pickerRun === run) closePicker(); return; }
-                        setPickerTitle(I18n.t('subs.pick'));
-                    });
-                }, function () { return picking; });
-                run = pickerRun;
+            function (err, list, notes) {
+                notes = notes || [];
+                if (err || !list || !list.length) { offerSubName(name, notes); return; }
+                try { SubCache.put(videoKey, lang, list, notes); } catch (e) {}
+                showSubResults(list, notes, name, lang);
             });
     }
 
-    /* Nothing found: the usual reason is a name the sites read differently, so
-     * offer the keyboard instead of a dead end. */
-    function offerSubName(name) {
-        UI.toast(I18n.t('subs.none'));
-        var lang = subLanguage();
-        openPicker(I18n.t('subs.pick'), [
+    /* The popup: the film once at the top, the two escapes pinned above the
+     * rows, one row per release showing only what differs (1.0.6). */
+    function showSubResults(list, notes, name, lang) {
+        var one = SubSearch.autoPick(list);
+        if (one) { applySubtitle(one, name, lang); return; }
+        var q = SubSearch.parse(name);
+        var head = [
             { code: 'lang', name: I18n.t('subs.langRow', LanguageList.nameFor(lang)) },
             { code: 'edit', name: I18n.t('subs.changeName') }
-        ], null, function (code) {
+        ];
+        var opts = [], seen = {};
+        list.slice(0, 20).forEach(function (c, i) {
+            var badge = c.provider === 'subsource' ? I18n.t('subs.siteSubsource') : I18n.t('subs.siteSubdl');
+            var tailText = SubSearch.tail(c, q);
+            var meta = String(c.lang || '') + (c.hi ? ' \u00b7 HI' : '');
+            var k = badge + '|' + tailText + '|' + meta;
+            if (seen[k]) return;          // the same release twice is one row
+            seen[k] = 1;
+            opts.push({ code: String(i), name: tailText, badge: badge, meta: meta });
+        });
+        /* The list stays up while the file downloads, so a failure leaves
+         * the other releases to try (1.0.4.1). */
+        var picking = false;
+        var run;
+        function rowOf(code) {
+            var idx = -1;
+            opts.forEach(function (o, i) { if (o.code === code) idx = i; });
+            if (idx < 0) return null;
+            return document.querySelectorAll('#picker-options li')[idx] || null;
+        }
+        /* The picked row says what is happening to it, and the others dim:
+         * the old title swap left every row looking live (1.0.6). */
+        function markRows(li, state) {
+            var rows = document.querySelectorAll('#picker-options li');
+            Array.prototype.forEach.call(rows, function (r) {
+                r.classList.toggle('dim', state === 'downloading' && r !== li);
+                r.classList.remove('downloading', 'failed');
+                var old = r.querySelector('.opt-status');
+                if (old && old.parentNode) old.parentNode.removeChild(old);
+            });
+            if (!li) return;
+            li.classList.add(state === 'failed' ? 'failed' : 'downloading');
+            var st = document.createElement('span');
+            st.className = 'opt-status';
+            st.textContent = I18n.t(state === 'failed' ? 'subs.failedShort' : 'subs.downloading');
+            li.appendChild(st);
+        }
+        openPicker(I18n.t('subs.pick'), opts, null, function (code) {
+            if (picking) return;                 // one at a time
+            // Deferred: openPicker closes the list right after this
+            // callback, which would shut the keyboard's own list too.
+            if (code === 'edit') { setTimeout(function () { askSubName(name); }, 0); return; }
+            if (code === 'lang') { setTimeout(function () { askSubLang(name); }, 0); return; }
+            var c = list[parseInt(code, 10)];
+            if (!c) return;
+            picking = true;
+            var li = rowOf(code);
+            markRows(li, 'downloading');
+            applySubtitle(c, name, lang, function (ok) {
+                picking = false;
+                /* Only close the list this download was started from: the
+                 * user may have opened another since. */
+                if (ok) { if (pickerRun === run) closePicker(); return; }
+                markRows(li, 'failed');
+            });
+        }, function () { return picking; }, head, subNoteText(notes), SubSearch.titleLine(q));
+        run = pickerRun;
+        document.getElementById('picker').classList.add('side');
+    }
+
+    /* Nothing found: the usual reason is a name the sites read differently, so
+     * offer the keyboard instead of a dead end - and say what each site said. */
+    function offerSubName(name, notes) {
+        UI.toast(I18n.t('subs.none'));
+        var lang = subLanguage();
+        var q = SubSearch.parse(name);
+        openPicker(I18n.t('subs.pick'), [], null, function (code) {
             if (code === 'edit') setTimeout(function () { askSubName(name); }, 0);
             if (code === 'lang') setTimeout(function () { askSubLang(name); }, 0);
-        });
+        }, null, [
+            { code: 'lang', name: I18n.t('subs.langRow', LanguageList.nameFor(lang)) },
+            { code: 'edit', name: I18n.t('subs.changeName') }
+        ], subNoteText(notes || []), SubSearch.titleLine(q));
+        document.getElementById('picker').classList.add('side');
+    }
+
+    /* Settings, opened at the subtitle-downloads group with the empty key
+     * field under the cursor. */
+    function openKeySettings() {
+        openSettings();
+        openSettingsSection('grp-subs');
+        var el = document.getElementById(Settings.get('subdlKey') ? 'subsource-key' : 'subdl-key');
+        if (el) { UI.refreshFocusables(); UI.focusOn(el); }
     }
 
     /* The language this search runs in, changed from the search itself: it is

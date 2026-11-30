@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.6
+
+- The subtitle list is a panel down the right side now, and the film keeps playing on the left instead of being covered.
+- The film's name is shown once at the top of the panel; each result shows only what makes it different (quality, source, group), with a SubDL or SubSource badge and its language. Long names wrap to two lines, and the row under the cursor scrolls instead of being cut off mid-word.
+- "Language: ..." and "Change the name" sit at the top of the panel, one press up from the best match, instead of twenty rows below it.
+- A site that found nothing, or refused the key, now says so under the list. Before, every failure looked the same: "No subtitles found".
+- The row you picked says "Downloading..." and the others dim; if it fails, the list comes back to life with the reason.
+- No key is inside the app any more. Both keys are typed once in Settings and kept through updates; they show masked, each has a QR code straight to the site's key page, and "Test keys" proves them with one call per site.
+- With no key set, "Find subtitles online" offers to take you to the two key fields instead of a dead end.
+- Settings: every section is now a collapsible group. OK opens and closes it, one at a time, and the one you opened last is remembered. The order starts with Playback, then Audio and subtitles with a single "Subtitle downloads" group (language, both keys, test, how many subtitles are saved), then Browsing, Appearance, General, Network and servers, Cast, Backup, Debug, About and the TV information.
+- New: "Remove downloaded subtitle" in the CC panel, for a wrong subtitle that would otherwise come back with that film every time. Settings shows how many are saved and clears them.
+- A search answer is kept for a day per film and language, so re-opening the same film does not spend the free daily limit again.
+- Fixed: Back inside a USB folder lands on the folder above, not the storage list (1.0.5.1).
+- Fixed: picking a subtitle while a download was running could apply it to whatever was playing when the file landed.
+- Fixed: the TV keyboard could not be opened from "Change the name" or the custom skip field.
+- Backups now carry the subtitle list and the typed subtitle names.
+
 ## 1.0.5
 
 - Fixed: choosing a subtitle from the list now loads it. Pressing OK moved the cursor to the play button and paused the film instead, because the player handled the key before the list did; the list now owns the remote while it is up.

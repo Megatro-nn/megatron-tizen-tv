@@ -261,12 +261,32 @@ var SubSearch = (function () {
         return out;
     }
 
+    /* A refusal is not an empty answer.  A rejected key (HTTP 401/403) or a
+     * SubDL answer carrying status:false stops the search there: the old
+     * code burnt three title retries on a dead key and then reported
+     * "subdl:none", so a bad key looked exactly like no results (1.0.6). */
+    function refused(err) {
+        return /key|auth|forbidden|denied|unauthor/i.test(String((err && err.message) || ''));
+    }
+    function statusNote(provider, err) {
+        var m = String((err && err.message) || '');
+        if (/HTTP 40[13]/.test(m)) return provider + ':badkey';
+        return provider + ':error';
+    }
+
     /* The release name first, then the title, shorter and shorter.
      * cb(list, note). */
     function subdlSearch(key, q, lang, cb) {
         getJson(subdlUrl(key, q, lang, false), null, function (err, json) {
-            var got = [];
-            if (!err) { try { got = mapSubdl(json, q, lang); } catch (e) { got = []; } }
+            if (err) { cb([], statusNote('subdl', err)); return; }
+            var got;
+            try { got = mapSubdl(json, q, lang); }
+            catch (e) {
+                /* "can't find movie or tv" is an empty answer, not a
+                 * refused key: only a key-shaped refusal stops the retries. */
+                if (refused(e)) { cb([], 'subdl:badkey'); return; }
+                got = [];
+            }
             if (got.length) { cb(got, ''); return; }
             var queries = titleQueries(q), i = 0;
             (function step() {
@@ -275,8 +295,13 @@ var SubSearch = (function () {
                 for (var k in q) if (Object.prototype.hasOwnProperty.call(q, k)) qq[k] = q[k];
                 qq.title = queries[i++];
                 getJson(subdlUrl(key, qq, lang, true), null, function (e2, j2) {
-                    var list = [];
-                    if (!e2) { try { list = mapSubdl(j2, qq, lang); } catch (e3) { list = []; } }
+                    if (e2) { cb([], statusNote('subdl', e2)); return; }
+                    var list;
+                    try { list = mapSubdl(j2, qq, lang); }
+                    catch (e3) {
+                        if (refused(e3)) { cb([], 'subdl:badkey'); return; }
+                        list = [];
+                    }
                     if (list.length) cb(list, '');
                     else step();
                 });
@@ -400,6 +425,68 @@ var SubSearch = (function () {
         return tag + name + ' · ' + site + (c.hi ? ' · HI' : '');
     }
 
+    /* ── what the picker shows (1.0.6) ───────────────────────────────── */
+
+    /* Letters and digits only, lower case: the same film written two ways
+     * ("Sorcerer's" / "Sorcerers") compares equal. */
+    function flat(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+
+    /* The searched film, once, above the rows: "Harry Potter and the
+     * Sorcerer's Stone · 2001", or "… · S01E03" for an episode. */
+    function titleLine(q) {
+        if (!q) return '';
+        var s = String(q.title || '');
+        if (q.isTv && q.season) {
+            s += ' · S' + (q.season < 10 ? '0' + q.season : q.season) +
+                 (q.episode ? 'E' + (q.episode < 10 ? '0' + q.episode : q.episode) : '');
+        } else if (q.year) {
+            s += ' · ' + q.year;
+        }
+        return s;
+    }
+
+    /* What a release name says that the file's own name does not: the
+     * quality/format/group tail.  Twenty rows repeating the whole film name
+     * is what made the list unreadable (Ahmed's photo, 1.0.6). */
+    function tail(c, q) {
+        var release = String((c && (c.release || c.name)) || '');
+        var want = flat(q && q.title);
+        if (!want || flat(release).indexOf(want) !== 0) return release;
+        var seen = 0, i = 0;
+        while (i < release.length && seen < want.length) {
+            if (/[a-z0-9]/i.test(release.charAt(i))) seen++;
+            i++;
+        }
+        var rest = release.slice(i).replace(/^[\s._\-–—|·]+/, '').trim();
+        /* The year is in the header already: a row that starts with it would
+         * spend its width saying the same thing twice. */
+        if (q && q.year) {
+            rest = rest.replace(new RegExp('^' + q.year + '[\\s._\\-|·]+'), '');
+        }
+        return rest || release;
+    }
+
+    /* One cheap call per site, to prove a typed key before a search needs
+     * it.  cb('ok' | 'badkey' | 'error' | 'nokey'). */
+    function testKey(provider, key, cb) {
+        if (!key) { cb('nokey'); return; }
+        var q = parse('Test Movie 2000');
+        if (provider === 'subsource') {
+            getJson(ssMovieUrl(key, q), { headers: { 'X-API-Key': key } }, function (err) {
+                if (!err) { cb('ok'); return; }
+                cb(/HTTP 40[13]/.test(String((err && err.message) || '')) ? 'badkey' : 'error');
+            });
+            return;
+        }
+        getJson(subdlUrl(key, q, 'EN', true), null, function (err, json) {
+            if (err) {
+                cb(/HTTP 40[13]/.test(String((err && err.message) || '')) ? 'badkey' : 'error');
+                return;
+            }
+            cb(json && json.status === false ? 'badkey' : 'ok');
+        });
+    }
+
     /* ── network ──────────────────────────────────────────────────────── */
 
     /* Swapped out by the tests.  binary:true gives { bytes }, else { text }. */
@@ -467,12 +554,17 @@ var SubSearch = (function () {
         var q = parse(opts.name);
         var want = String(opts.lang || '');
         var notes = [], results = [], pending = 0, finished = false;
+        var timer = null;
 
-        function done() {
-            if (finished || pending > 0) return;
+        function finish() {
+            if (timer) { clearTimeout(timer); timer = null; }
             finished = true;
             score(results, opts.name);
             cb(null, results, notes);
+        }
+        function done() {
+            if (finished || pending > 0) return;
+            finish();
         }
         var seen = {};
         function add(list, provider) {
@@ -508,7 +600,7 @@ var SubSearch = (function () {
         else jobs.push(function (next) {
             getJson(ssMovieUrl(opts.subsourceKey, q), { headers: { 'X-API-Key': opts.subsourceKey } },
                 function (err, json) {
-                    if (err) { notes.push('subsource:error'); next(); return; }
+                    if (err) { notes.push(statusNote('subsource', err)); next(); return; }
                     var movie;
                     try { movie = mapSsMovies(json, q); }
                     catch (e) { notes.push('subsource:error'); next(); return; }
@@ -516,7 +608,7 @@ var SubSearch = (function () {
                     getJson(ssSubsUrl(movie.movieId, ssCode, q),
                         { headers: { 'X-API-Key': opts.subsourceKey } },
                         function (err2, json2) {
-                            if (err2) { notes.push('subsource:error'); next(); return; }
+                            if (err2) { notes.push(statusNote('subsource', err2)); next(); return; }
                             try { add(mapSsSubs(json2, q, ssCode), 'subsource'); }
                             catch (e) { notes.push('subsource:error'); }
                             next();
@@ -526,6 +618,17 @@ var SubSearch = (function () {
 
         if (!jobs.length) { cb(null, [], notes); return; }
         pending = jobs.length;
+        /* A bad network can hold the list for the better part of a minute:
+         * the file-name call plus three title retries plus SubSource.  The
+         * budget ends the wait with whatever came back, so the screen can
+         * say so instead of spinning (1.0.6). */
+        var budget = (opts && opts.deadlineMs) || 30000;
+        timer = setTimeout(function () {
+            if (finished) return;
+            timer = null;
+            notes.push('timeout');
+            finish();
+        }, budget);
         jobs.forEach(function (job) {
             job(function () { pending--; done(); });
         });
@@ -580,6 +683,8 @@ var SubSearch = (function () {
         ssMovieUrl: ssMovieUrl, ssSubsUrl: ssSubsUrl,
         mapSsMovies: mapSsMovies, mapSsSubs: mapSsSubs,
         score: score, autoPick: autoPick, label: label,
+        flat: flat, titleLine: titleLine, tail: tail, statusNote: statusNote,
+        testKey: testKey,
         search: search, download: download,
         setHttp: setHttp, bytesToText: bytesToText,
         STRONG: STRONG

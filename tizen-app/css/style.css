@@ -1876,3 +1876,122 @@ html[data-view="view-player"] #global-clock { display: none; }
     padding: 4px 24px 16px; color: var(--fg-mute);
     font-size: calc(17px * var(--ts, 1)); line-height: 1.4;
 }
+
+/* ── Picker: pinned header, scrolling rows (1.0.6) ───────────────────
+ * The panel is a column: the title, the film line and the two escape rows
+ * stay put while the results scroll under them, so "Language" and "Change
+ * the name" are one press away instead of twenty. */
+.picker {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.picker h2 { flex: 0 0 auto; }
+.picker-sub {
+    flex: 0 0 auto;
+    margin: -12px 0 16px;
+    font-size: 18px;
+    color: var(--fg-mute);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.picker-head {
+    flex: 0 0 auto;
+    list-style: none; margin: 0 0 12px; padding: 0 0 12px;
+    border-bottom: 1px solid var(--border);
+}
+#picker-options {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    min-height: 0;
+}
+.picker-note {
+    flex: 0 0 auto;
+    margin-top: 12px;
+    font-size: 15px;
+    color: var(--fg-mute);
+}
+
+/* The subtitle list docks to the right edge: the film keeps playing on the
+ * left instead of being covered by a centred box (1.0.6). */
+.picker.side {
+    top: 6vh;
+    left: auto; right: 0;
+    transform: none;
+    width: 42%;
+    max-width: 42%;
+    height: 88vh;
+    max-height: 88vh;
+    border-radius: var(--r) 0 0 var(--r);
+    padding: 28px 24px;
+}
+
+/* One result: source badge, the release tail, the language meta. */
+#picker-options li {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+.opt-badge {
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--fg);
+    font-size: 13px;
+    letter-spacing: .02em;
+    text-transform: none;
+}
+.opt-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+.opt-meta {
+    flex: 0 0 auto;
+    font-size: 14px;
+    color: var(--fg-mute);
+    white-space: nowrap;
+}
+.opt-status {
+    flex: 0 0 auto;
+    font-size: 14px;
+    color: var(--fg-mute);
+    white-space: nowrap;
+}
+#picker-options li.dim { opacity: .45; }
+#picker-options li.downloading { background: var(--accent-soft); }
+#picker-options li.failed .opt-status { color: var(--danger, #ff6b6b); }
+/* A tail still too long for two lines scrolls while the cursor is on it. */
+#picker-options li.marquee .opt-name {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    -webkit-line-clamp: unset;
+    animation: opt-marquee 9s ease-in-out infinite alternate;
+}
+@keyframes opt-marquee {
+    from { text-indent: 0; }
+    to   { text-indent: -60%; }
+}
+
+/* ── The "get a free key" QR in Settings (1.0.6) ────────────────────── */
+.settings-keyqr {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 8px 0 18px;
+}
+.settings-keyqr-code {
+    flex: 0 0 auto;
+    width: 96px; height: 96px;
+    background: #fff;
+    border-radius: 8px;
+    padding: 4px;
+}

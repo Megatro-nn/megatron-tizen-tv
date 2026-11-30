@@ -54,7 +54,12 @@ var Backup = (function () {
         server:   'vlctv_server_v1',
         saved:    'vlctv_saved_v1',
         favorites: 'vlctv_favorites_v1',
-        debug:    'vlctv_debug_v1'
+        debug:    'vlctv_debug_v1',
+        /* Subtitle data: the downloaded files' own map and the names typed
+         * for videos.  Without them a restore left the files in
+         * wgt-private with nothing pointing at them (1.0.6). */
+        subs:     'vlctv_subs_v1',
+        subNames: 'vlctv_subname_v1'
     };
     var HISTORY_KEYS = {
         recent:  'vlctv_recent_v1',
@@ -113,6 +118,10 @@ var Backup = (function () {
         if (Array.isArray(favorites)) data.favorites = favorites;
         var debug = readJson(storage, KEYS.debug);
         if (debug && typeof debug === 'object') data.debug = debug;
+        var subs = readJson(storage, KEYS.subs);
+        if (subs && typeof subs === 'object') data.subs = subs;
+        var subNames = readJson(storage, KEYS.subNames);
+        if (subNames && typeof subNames === 'object') data.subNames = subNames;
 
         if (opts.history) {
             for (var k in HISTORY_KEYS) {
@@ -195,6 +204,8 @@ var Backup = (function () {
         if (Array.isArray(d.saved)) writeJson(storage, KEYS.saved, d.saved);
         if (Array.isArray(d.favorites)) writeJson(storage, KEYS.favorites, d.favorites);
         if (d.debug && typeof d.debug === 'object') writeJson(storage, KEYS.debug, d.debug);
+        if (d.subs && typeof d.subs === 'object') writeJson(storage, KEYS.subs, d.subs);
+        if (d.subNames && typeof d.subNames === 'object') writeJson(storage, KEYS.subNames, d.subNames);
 
         for (var k in HISTORY_KEYS)
             if (d[k] !== undefined) writeJson(storage, HISTORY_KEYS[k], d[k]);

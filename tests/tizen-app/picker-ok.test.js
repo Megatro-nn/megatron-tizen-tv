@@ -61,8 +61,8 @@ test('the list stays up while a subtitle downloads, and closes when it lands', f
     assert.ok(picker.indexOf('if (typeof keepOpen === \'function\' && keepOpen()) return;') > 0,
               'openPicker closes the list even when the caller is still working');
     var find = SRC.slice(SRC.indexOf('function findSubtitlesOnline'), SRC.indexOf('function setPickerTitle'));
-    assert.ok(find.indexOf('setPickerTitle(I18n.t(\'subs.downloading\'))') > 0,
-              'the list does not say it is downloading');
+    assert.ok(find.indexOf("markRows(li, 'downloading')") > 0,
+              'the picked row does not say it is downloading');
     assert.ok(/if \(ok\) \{ if \(pickerRun === run\) closePicker\(\); return; \}/.test(find),
               'the list must close only once the subtitle is applied');
     assert.ok(find.indexOf('return picking;') > 0, 'the download does not hold the list open');
