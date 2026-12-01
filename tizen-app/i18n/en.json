@@ -649,6 +649,7 @@
   "subs.pullHint": "Type them once in the phone app",
   "subs.pullWaiting": "Looking for your phone…",
   "subs.pullNone": "Nothing from your phone yet",
+  "subs.pullFailed": "Could not reach the mailbox",
   "subs.pullTitle": "Keys found on your phone",
   "subs.pullSave": "Save these keys",
   "subs.pullSaved": "Keys saved",

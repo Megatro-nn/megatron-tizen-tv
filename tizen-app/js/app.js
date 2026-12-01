@@ -4700,8 +4700,20 @@
             if (el) el.textContent = I18n.t('subs.pullNone');
             return;
         }
+        /* Reading the mailbox needs network access, exactly like fetching a
+         * link. Without this check the guarded XHR throws, the error is
+         * swallowed and the row blames an empty mailbox (1.0.6 test 8). */
+        if (!NetworkAccess.check(UrlDrop.service(), I18n.t('subs.pullKeys'), pullKeysFromPhone)) return;
         if (el) el.textContent = I18n.t('subs.pullWaiting');
         function got(err, keys) {
+            /* "Could not reach" and "nothing there" are different facts and
+             * must not read the same (1.0.6 test 8). */
+            if (err) {
+                if (typeof Debug !== 'undefined') Debug.error('keys-from-phone: ' + err);
+                if (el) el.textContent = I18n.t('subs.pullFailed');
+                UI.toast(I18n.t('subs.pullFailed'));
+                return;
+            }
             if (!keys) {
                 if (el) el.textContent = I18n.t('subs.pullNone');
                 UI.toast(I18n.t('subs.pullNone'));
