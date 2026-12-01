@@ -4690,7 +4690,10 @@
     /* Pulling the keys from the phone (1.0.6 §6). The phone page posts
      * megatron-keys {...} on the same pairing topic the URL send uses, so
      * nobody has to type a long key with a remote. The keys are never
-     * printed in full: only the first and last characters show. */
+     * printed in full: only the first and last characters show.
+     * Test 7: the newest keys message wins even if a link came after it,
+     * and saving the keys no longer changes the pairing code - the phone
+     * would keep the old one and nothing would arrive any more. */
     function pullKeysFromPhone() {
         var el = document.getElementById('sub-keys-pull-value');
         if (typeof UrlDrop === 'undefined' || !UrlDrop.fetchLatest) {
@@ -4698,8 +4701,7 @@
             return;
         }
         if (el) el.textContent = I18n.t('subs.pullWaiting');
-        UrlDrop.fetchLatest(function (err, msg) {
-            var keys = (!err && UrlDrop.parseKeys) ? UrlDrop.parseKeys(msg) : null;
+        function got(err, keys) {
             if (!keys) {
                 if (el) el.textContent = I18n.t('subs.pullNone');
                 UI.toast(I18n.t('subs.pullNone'));
@@ -4708,9 +4710,13 @@
             var parts = [];
             if (keys.subdl)     parts.push('SubDL ' + maskedKey(keys.subdl));
             if (keys.subsource) parts.push('SubSource ' + maskedKey(keys.subsource));
+            /* One Cancel only: the picker already carries its own Cancel
+             * under the list, so the list holds the one choice (1.0.6
+             * test 7). Backing out leaves the row saying nothing was
+             * taken, which is what happened. */
+            if (el) el.textContent = I18n.t('subs.pullHint');
             openPicker(I18n.t('subs.pullTitle'), [
-                { code: 'save',   name: I18n.t('subs.pullSave') },
-                { code: 'cancel', name: I18n.t('common.cancel') }
+                { code: 'save', name: I18n.t('subs.pullSave') }
             ], null, function (code) {
                 if (code !== 'save') {
                     if (el) el.textContent = I18n.t('subs.pullHint');
@@ -4718,15 +4724,19 @@
                 }
                 if (keys.subdl)     Settings.set('subdlKey', keys.subdl);
                 if (keys.subsource) Settings.set('subsourceKey', keys.subsource);
-                /* One use only: a fresh code means a stale phone page can no
-                 * longer post into this TV. */
-                if (UrlDrop.newCode) UrlDrop.newCode();
                 wireSubtitleSettings();
                 if (typeof renderQrHub === 'function') renderQrHub();
                 if (el) el.textContent = I18n.t('subs.pullSaved');
                 UI.toast(I18n.t('subs.pullSaved'));
             }, null, null, parts.join('  ·  '));
-        });
+        }
+        if (UrlDrop.fetchKeys) {
+            UrlDrop.fetchKeys(got);
+        } else {
+            UrlDrop.fetchLatest(function (err, msg) {
+                got(err, (!err && UrlDrop.parseKeys) ? UrlDrop.parseKeys(msg) : null);
+            });
+        }
     }
     function testSubKeys() {
         var keys = subKeys();

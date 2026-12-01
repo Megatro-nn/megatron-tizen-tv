@@ -78,18 +78,31 @@ var UrlDrop = (function () {
     }
 
     /* ntfy's poll endpoint returns newline-delimited JSON of cached events.
-     * Take the message text of the last `event:"message"` line. */
-    function parseNtfyLatest(text) {
+     * Every `event:"message"` text it carries, oldest first. */
+    function parseNtfyMessages(text) {
         var lines = String(text || '').split('\n');
-        var latest = null;
+        var out = [];
         for (var i = 0; i < lines.length; i++) {
             var ln = lines[i].trim();
             if (!ln) continue;
             var obj = null;
             try { obj = JSON.parse(ln); } catch (e) { continue; }
-            if (obj && obj.event === 'message' && obj.message) latest = obj.message;
+            if (obj && obj.event === 'message' && obj.message) out.push(String(obj.message).trim());
         }
-        return latest ? String(latest).trim() : null;
+        return out;
+    }
+
+    function isKeysMessage(text) { return String(text || '').indexOf('megatron-keys') >= 0; }
+
+    /* The newest message that is a link. A keys message is not a URL, so it
+     * is passed over instead of being pasted into the URL box
+     * (1.0.6 test 7). */
+    function parseNtfyLatest(text) {
+        var msgs = parseNtfyMessages(text);
+        for (var i = msgs.length - 1; i >= 0; i--) {
+            if (!isKeysMessage(msgs[i])) return msgs[i];
+        }
+        return null;
     }
 
     /* A phone can send the two subtitle keys the same way it sends a link:
@@ -113,12 +126,27 @@ var UrlDrop = (function () {
         return (out.subdl || out.subsource) ? out : null;
     }
 
+    /* The newest megatron-keys message on the topic, even when a link was
+     * sent after it (1.0.6 test 7). Keys are read newest first so a second
+     * send from the phone wins over the first. */
+    function newestKeys(text) {
+        var msgs = parseNtfyMessages(text);
+        for (var i = msgs.length - 1; i >= 0; i--) {
+            var keys = parseKeys(msgs[i]);
+            if (keys) return keys;
+        }
+        return null;
+    }
+
     /* ── Adapters ─────────────────────────────────────────────────────── */
     var ntfyAdapter = {
-        fetchLatest: function (cb) {
+        fetchRaw: function (cb) {
             var url = NTFY_BASE + '/' + encodeURIComponent(topic()) + '/json?poll=1';
             log('GET ' + url);
-            xhrGet(url, function (err, text) {
+            xhrGet(url, cb);
+        },
+        fetchLatest: function (cb) {
+            ntfyAdapter.fetchRaw(function (err, text) {
                 if (err) return cb(err);
                 cb(null, parseNtfyLatest(text));
             });
@@ -149,6 +177,18 @@ var UrlDrop = (function () {
         catch (e) { cb(e); }
     }
 
+    /* The keys the phone sent, or null. An adapter that only knows how to
+     * return a URL cannot answer this, so it reports none. */
+    function fetchKeys(cb) {
+        if (!adapter.fetchRaw) return cb(null, null);
+        try {
+            adapter.fetchRaw(function (err, text) {
+                if (err) return cb(err);
+                cb(null, newestKeys(text));
+            });
+        } catch (e) { cb(e); }
+    }
+
     return {
         code:       code,
         newCode:    newCode,
@@ -157,7 +197,9 @@ var UrlDrop = (function () {
         deviceUrl:  deviceUrl,
         phoneUrl:   phoneUrl,
         fetchLatest: fetchLatest,
+        fetchKeys:  fetchKeys,
         parseKeys:  parseKeys,
+        newestKeys: newestKeys,
         // The URL fetchLatest() contacts, for the Network access check.
         service:    function () { return adapter === n8nAdapter ? N8N_FETCH_URL : NTFY_BASE; }
     };
