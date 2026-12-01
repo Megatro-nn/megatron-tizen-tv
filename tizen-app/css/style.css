@@ -785,7 +785,14 @@ button:focus { outline: none; }
 #view-settings {
     justify-content: flex-start;
     align-items: center;
+    /* The panel is a sheet, not a hole in the film: the whole Settings view
+     * carries its own background so rows read over whatever is playing
+     * (1.0.6 test 4). */
+    background: var(--bg);
 }
+/* With a background picture on, the app draws the film behind the views.
+ * Settings keeps a near-opaque sheet instead of going fully transparent. */
+html[data-bgon="1"] #view-settings { background: rgba(10, 15, 24, .94); }
 .settings-content {
     width: 100%;
     max-width: 1100px;
@@ -800,11 +807,17 @@ button:focus { outline: none; }
     scrollbar-width: none;
 }
 .settings-content::-webkit-scrollbar { display: none; }
+/* One column: the headers and the rows inside them share the same width,
+ * so a collapsed section and an expanded one read as the same list. */
 .settings-group {
-    margin-bottom: 40px;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 24px;
 }
+.settings-group .settings-row:last-child { margin-bottom: 0; }
 .settings-row {
     width: 100%;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -871,20 +884,26 @@ button:focus { outline: none; }
  * the lag / crash described in issue #28. */
 .settings-section-toggle {
     width: 100%;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 20px;
-    margin: 20px 0 16px;
-    background: transparent;
-    border: 2px solid transparent;
+    padding: 20px 28px;
+    margin: 0 0 12px;
+    background: var(--bg-card);
+    border: 3px solid var(--border);
     border-radius: var(--r);
-    color: var(--fg-mute);
+    color: var(--fg);
     text-align: left;
     cursor: pointer;
     transition: border-color .15s ease, background .15s ease, color .15s ease;
 }
-.settings-section-toggle .settings-section-title { margin: 0; }
+.settings-section-toggle .settings-section-title {
+    margin: 0;
+    color: var(--fg);
+    font-size: 22px;
+    letter-spacing: 1.5px;
+}
 .settings-section-toggle:focus,
 .settings-section-toggle.focused {
     border-color: var(--accent);

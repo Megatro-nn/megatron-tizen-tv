@@ -422,7 +422,6 @@
                 <div class="settings-value" id="sub-saved-count" data-i18n="subs.noSaved">None saved</div>
             </button>
         </div>
-        </div>
 
         <button class="settings-section-toggle" data-toggle="grp-settings.subAppearance" aria-expanded="false">
             <span class="settings-section-title" data-i18n="settings.subAppearance">Subtitle appearance</span>
@@ -613,7 +612,11 @@
             <button id="srv-unpair" class="settings-row"><span class="settings-label" data-i18n="srv.unpair">Remove transcode server</span></button>
         </div>
 
-        <h2 class="settings-section-title" data-i18n="cast.section">Cast from another device</h2>
+        <button class="settings-section-toggle" data-toggle="grp-cast" aria-expanded="false">
+            <span class="settings-section-title" data-i18n="cast.section">Cast from another device</span>
+            <span class="settings-section-chev" aria-hidden="true">▸</span>
+        </button>
+        <div class="settings-group is-collapsed" id="grp-cast">
         <div class="support-block">
             <div class="support-qr" id="pair-qr"></div>
             <div class="support-text">
@@ -627,6 +630,7 @@
         <div class="cast-hint" data-i18n="cast.apps">Phone app for Android and iPhone: github.com/Megatro-nn/megatrontizentv-send-to</div>
         <div class="cast-warn" data-i18n="cast.keepPrivate">Keep this code private. Anyone who has it can send links to your TV. Do not post it or share screenshots of it.</div>
         <button class="settings-row" data-action="setting-new-code"><span class="settings-label" data-i18n="cast.newCode">Make a new code</span></button>
+        </div>
 
         <button class="settings-section-toggle" data-toggle="grp-qr" aria-expanded="false">
             <span class="settings-section-title" data-i18n="settings.secQrHub">Phone &amp; QR codes</span>
@@ -701,7 +705,11 @@
             <button id="dbg-export" class="settings-row"><span class="settings-label" data-i18n="dbg.export">Save debug log to USB or an SMB share</span></button>
         </div>
 
-        <h2 class="settings-section-title" data-i18n="about.section">About Megatron</h2>
+        <button class="settings-section-toggle" data-toggle="grp-about" aria-expanded="false">
+            <span class="settings-section-title" data-i18n="about.section">About Megatron</span>
+            <span class="settings-section-chev" aria-hidden="true">▸</span>
+        </button>
+        <div class="settings-group is-collapsed" id="grp-about">
         <div class="support-block">
             <div class="support-qr" id="about-qr"></div>
             <div class="support-text">
@@ -713,8 +721,15 @@
             </div>
         </div>
 
-        <h2 class="settings-section-title" data-i18n="settings.tvInfo">TV Information</h2>
-        <div class="tvinfo" id="tvinfo" data-i18n="common.loading">Loading…</div>
+        </div>
+
+        <button class="settings-section-toggle" data-toggle="grp-tvinfo" aria-expanded="false">
+            <span class="settings-section-title" data-i18n="settings.tvInfo">TV Information</span>
+            <span class="settings-section-chev" aria-hidden="true">▸</span>
+        </button>
+        <div class="settings-group is-collapsed" id="grp-tvinfo">
+            <div class="tvinfo" id="tvinfo" data-i18n="common.loading">Loading…</div>
+        </div>
     </div>
 </section>
 

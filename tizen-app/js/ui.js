@@ -115,8 +115,15 @@ var UI = (function () {
         // A row of a scrolling list goes to the middle of the list, as far
         // as the list's ends allow.  Not scrollIntoView({ block: 'center' }):
         // Tizen 4.0 takes any options object as alignToTop.
-        var list = el.parentNode;
-        if (list && /auto|scroll/.test(getComputedStyle(list).overflowY)) {
+        // The scrolling ancestor, not just the parent: a Settings row sits in
+        // its section group, and the thing that scrolls is .settings-content
+        // further up (1.0.6 test 4).
+        var list = null;
+        for (var a = el.parentNode; a && a.nodeType === 1 && a !== document.body; a = a.parentNode) {
+            var oy = getComputedStyle(a).overflowY;
+            if (/auto|scroll/.test(oy) && a.scrollHeight > a.clientHeight) { list = a; break; }
+        }
+        if (list) {
             var top = el.getBoundingClientRect().top - list.getBoundingClientRect().top
                     - list.clientTop + list.scrollTop;
             list.scrollTop = centredScrollTop(top, el.offsetHeight, list.clientHeight, list.scrollHeight);

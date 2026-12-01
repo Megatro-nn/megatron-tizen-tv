@@ -56,3 +56,17 @@ test('browseUp opens the folder above instead of the storage list', function () 
     assert.ok(list > resolve, 'the parent folder is never listed');
     assert.ok(root > list, 'the storage list must be the last resort, not the first');
 });
+
+test('browseUp stops at the folder it came in on', function () {
+    /* 1.0.6 test 4: the USB drive's own parent is the TV's media folder, so
+     * Back from the drive root showed /opt/usr/media and its USBDriveA1
+     * mount point as if they were folders of the drive.  The root check has
+     * to come before the TV parent is trusted. */
+    var body = SRC.slice(SRC.indexOf('function browseUp'), SRC.indexOf('function openRecent'));
+    var rootCheck = body.indexOf('=== rootPath');
+    var parentOf  = body.indexOf('Browser.parentOf(');
+    assert.ok(rootCheck > 0, 'browseUp no longer compares the folder with the root it came in on');
+    assert.ok(parentOf > rootCheck, 'the root check must run before the TV parent is used');
+    var guard = body.indexOf('.length < rootPath.length');
+    assert.ok(guard > parentOf, 'a parent above the root must not be trusted');
+});

@@ -1963,17 +1963,32 @@
     function browseUp() {
         if (state.browseAtRoot) { backToHome(); return; }
         var dir = state.browseDir;
+        var dirPath = dir && dir.fullPath;
+        var rootPath = state.browseRoot && state.browseRoot.fullPath
+            ? String(state.browseRoot.fullPath).replace(/\/+$/, '') : '';
+        /* At the folder we came in on, Back belongs to the storage list.  The
+         * drive's own parent is the TV's internal media folder, so stepping
+         * to it showed /opt/usr/media and its USBDriveA1 mount point as if
+         * they were folders of the drive (1.0.6 test 4). */
+        if (dirPath && rootPath && String(dirPath).replace(/\/+$/, '') === rootPath) {
+            openBrowserAtRoot(dirPath);
+            return;
+        }
         var p = Browser.parentOf(dir);
+        /* The parent the TV reports is only trusted while it is still inside
+         * the drive or share we opened. */
+        if (p && rootPath && p.fullPath &&
+            String(p.fullPath).replace(/\/+$/, '').length < rootPath.length) {
+            openBrowserAtRoot(dirPath);
+            return;
+        }
         if (p) { listInto(p, Browser.avplayURI(dir)); return; }
         /* The TV gave us no parent (Ahmed's TV, 1.0.5: listFiles() results
          * carry a null .parent, the same family of divergence as USB_DEVICE in
          * 1.0.4), so every Back from a subfolder dropped all the way to the
          * storage list.  Cut the parent out of the folder's own path and open
          * that instead, so Back lands on the folder just left. */
-        var dirPath = dir && dir.fullPath;
         var upPath = Browser.parentPath(dirPath);
-        var rootPath = state.browseRoot && state.browseRoot.fullPath
-            ? String(state.browseRoot.fullPath).replace(/\/+$/, '') : '';
         /* Nothing to work from, the step above the drive we came from, or a
          * drive root we never recorded: the storage list, as before.  Never a
          * dead Back. */
