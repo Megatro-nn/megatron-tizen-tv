@@ -85,7 +85,7 @@ var SubSearch = (function () {
                              .replace(/\s*([._-])\s*/g, '$1')
                              .replace(/^[ ._-]+|[ ._-]+$/g, '');
         var out = { base: base, title: '', year: 0, season: 0, episode: 0, isTv: false,
-                    fileName: s, ext: ext.replace('.', '') };
+                    episodeUnknown: false, fileName: s, ext: ext.replace('.', '') };
         var m = /(?:^|[^a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,3})(?![0-9])/i.exec(base) ||
                 /(?:^|[^a-z0-9])(\d{1,2})x(\d{2,3})(?![0-9])/i.exec(base);
         var head = base;
@@ -94,6 +94,24 @@ var SubSearch = (function () {
             out.season = +m[1];
             out.episode = +m[2];
             head = base.slice(0, m.index);
+        } else {
+            /* An episode written without a season: 'Show.E05', 'Show Ep 5',
+             * 'Show Episode 5', 'Season 1 Episode 5'.  Searching for one of
+             * those as a film is how a whole season's subtitles came back
+             * (1.0.6 test 9). */
+            var s1 = /(?:^|[^a-z0-9])season[ ._-]?(\d{1,2})(?![0-9])/i.exec(base);
+            var e1 = /(?:^|[^a-z0-9])(?:episode|ep|e)[ ._-]?(\d{1,3})(?![0-9])/i.exec(base);
+            if (e1) {
+                out.isTv = true;
+                out.season = s1 ? +s1[1] : 0;
+                out.episode = +e1[1];
+                head = base.slice(0, Math.min(s1 ? s1.index : base.length, e1.index));
+            } else if (s1 || /(?:^|[^a-z0-9])s\d{1,2}(?![0-9a-z])/i.test(base) ||
+                       /(?:^|[^a-z0-9])(?:episode|ep)(?![a-z0-9])/i.test(base)) {
+                /* It says it is an episode but not which one: the search
+                 * cannot narrow it, and the list must say so. */
+                out.episodeUnknown = true;
+            }
         }
         // 'Film.2019.1080p' → title 'Film', year 2019.  The year only counts
         // when it stands alone: 1920x1080 is a picture size, not a year.
@@ -125,6 +143,47 @@ var SubSearch = (function () {
             });
     }
     function normalise(s) { return tokens(s).join(''); }
+
+    /* ── which episode a name is about ─────────────────────────── */
+
+    /* The episode a name points at, or null when it points at none.
+     * 'Show.S01E05.1080p' and 'Show.1x05' give a season; 'Show.E05',
+     * 'Show Ep 5', 'Show Episode 5' give episode 5 with no season. */
+    function episodeOf(text) {
+        var s = String(text || '');
+        var m = /(?:^|[^a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,3})(?![0-9])/i.exec(s) ||
+                /(?:^|[^a-z0-9])(\d{1,2})x(\d{2,3})(?![0-9])/i.exec(s);
+        if (m) return { season: +m[1], episode: +m[2] };
+        m = /(?:^|[^a-z0-9])(?:episode|ep|e)[ ._-]?(\d{1,3})(?![0-9])/i.exec(s);
+        if (m) return { season: 0, episode: +m[1] };
+        return null;
+    }
+    /* Is this candidate about a different episode than the one playing?
+     * A candidate that names no episode is not judged: SubDL marks most
+     * single-episode files with episode 0, and dropping those would throw
+     * away good results (1.0.3). */
+    function otherEpisode(text, q) {
+        if (!q || !q.isTv || !q.episode) return false;
+        var ep = episodeOf(text);
+        if (!ep) return false;
+        if (ep.episode !== q.episode) return true;
+        if (ep.season && q.season && ep.season !== q.season) return true;
+        return false;
+    }
+    /* The same episode, said for certain. */
+    function sameEpisode(text, q) {
+        if (!q || !q.isTv || !q.episode) return false;
+        var ep = episodeOf(text);
+        if (!ep || ep.episode !== q.episode) return false;
+        return !(ep.season && q.season) || ep.season === q.season;
+    }
+    /* 'S01E05', or 'E05' when the season is not known. */
+    function episodeLabel(q) {
+        if (!q || !q.episode) return '';
+        var e = q.episode < 10 ? '0' + q.episode : String(q.episode);
+        if (!q.season) return 'E' + e;
+        return 'S' + (q.season < 10 ? '0' + q.season : q.season) + 'E' + e;
+    }
 
     /* 0…1: how much of the video's name the release name carries.  Sharing
      * every word is 1 even when the release adds its own tags, which is the
@@ -192,8 +251,11 @@ var SubSearch = (function () {
         url += byTitle ? '&film_name=' + encodeURIComponent(q.title)
                        : '&file_name=' + encodeURIComponent(q.base + (q.ext ? '.' + q.ext : '.mkv'));
         if (byTitle && q.year) url += '&year=' + q.year;
-        if (q.isTv) url += '&type=tv&season_number=' + q.season + '&episode_number=' + q.episode;
-        else url += '&type=movie';
+        if (q.isTv) {
+            url += '&type=tv';
+            if (q.season) url += '&season_number=' + q.season;
+            if (q.episode) url += '&episode_number=' + q.episode;
+        } else url += '&type=movie';
         url += '&languages=' + encodeURIComponent(lang);
         // unpack=1 lists the files inside a season pack — an episode can be
         // taken straight out of it instead of the whole pack.
@@ -215,7 +277,7 @@ var SubSearch = (function () {
                      * SubDL marks most single-episode files that way, and
                      * dropping them would throw away the good results. */
                     if (q.isTv) {
-                        if (+f.season && +f.season !== q.season) return;
+                        if (q.season && +f.season && +f.season !== q.season) return;
                         if (+f.episode && +f.episode !== q.episode) return;
                     }
                     if (!f.url) return;
@@ -233,6 +295,10 @@ var SubSearch = (function () {
                 return;
             }
             if (!s.url) return;
+            /* An ordinary row names its episode in the release name, and the
+             * old code never looked: a search for E01 came back with E05 and
+             * E06 in the list (1.0.6 test 9). */
+            if (otherEpisode(s.release_name || s.name || '', q)) return;
             out.push({
                 provider: 'subdl',
                 lang: String(s.language || lang || '').toUpperCase(),
@@ -321,7 +387,10 @@ var SubSearch = (function () {
     function ssSubsUrl(movieId, langName, q) {
         var url = SS_API + '/subtitles?movieId=' + encodeURIComponent(movieId) +
                   '&language=' + encodeURIComponent(langName) + '&limit=100';
-        if (q.isTv) url += '&seasonNumber=' + q.season + '&episodeNumber=' + q.episode;
+        if (q.isTv) {
+            if (q.season) url += '&seasonNumber=' + q.season;
+            if (q.episode) url += '&episodeNumber=' + q.episode;
+        }
         return url;
     }
 
@@ -377,6 +446,9 @@ var SubSearch = (function () {
             var rel = s.releaseInfo;
             if (Array.isArray(rel)) rel = rel.join(' / ');
             var own = String(s.language || '').toLowerCase();
+            /* The site is asked for the episode and trusted to answer for
+             * it: it does not always (1.0.6 test 9). */
+            if (otherEpisode(rel || '', q)) return;
             out.push({
                 provider: 'subsource',
                 id: String(id),
@@ -394,9 +466,14 @@ var SubSearch = (function () {
 
     /* ── ranking ──────────────────────────────────────────────────────── */
 
-    function score(list, videoName) {
+    function score(list, videoName, q) {
         list.forEach(function (c) {
             c.score = similarity(videoName, c.release || c.name);
+            /* The episode is the one thing the name comparison cannot see:
+             * it is a release tag, and release tags are compared away.  For
+             * an episode, naming the same one puts a candidate ahead of a
+             * name that names none. */
+            if (sameEpisode(c.release || c.name, q)) c.score = Math.min(1, c.score + 0.15);
             if (c.hi) c.score -= 0.02;         // hearing-impaired is a last resort
         });
         list.sort(function (a, b) {
@@ -411,8 +488,15 @@ var SubSearch = (function () {
      * one such file is the subtitle; two of them are a choice the viewer
      * makes (dubbed vs original, different rips). */
     var STRONG = 0.7;
-    function autoPick(list) {
+    function autoPick(list, q) {
         var strong = (list || []).filter(function (c) { return c.score >= STRONG; });
+        /* For an episode, a row that names the episode playing is the answer
+         * even when a row that names no episode sits beside it. */
+        if (q && q.isTv && q.episode) {
+            var sure = strong.filter(function (c) { return sameEpisode(c.release || c.name, q); });
+            if (sure.length === 1) return sure[0];
+            if (sure.length > 1) return null;      // two of them: the viewer picks
+        }
         return strong.length === 1 ? strong[0] : null;
     }
 
@@ -559,7 +643,7 @@ var SubSearch = (function () {
         function finish() {
             if (timer) { clearTimeout(timer); timer = null; }
             finished = true;
-            score(results, opts.name);
+            score(results, opts.name, q);
             cb(null, results, notes);
         }
         function done() {
@@ -575,6 +659,7 @@ var SubSearch = (function () {
                     c.lang.toLowerCase().indexOf(want.toLowerCase()) !== 0) return;
                 // The same release turns up more than once (a season pack
                 // listed twice); one row is enough.
+                if (otherEpisode(c.release || c.name || '', q)) return;
                 var k = c.provider + '|' + (c.release || c.name || '') + '|' + (c.hi ? 'hi' : '') + '|' + c.lang;
                 if (seen[k]) return;
                 seen[k] = 1;
@@ -584,6 +669,9 @@ var SubSearch = (function () {
 
         var dlCode = subdlLang(want), ssCode = ssLang(want);
         var jobs = [];
+        /* A name that says it is an episode without saying which one cannot
+         * be narrowed: the list says so instead of looking certain. */
+        if (q.episodeUnknown) notes.push('name:noepisode');
 
         if (!opts.subdlKey) notes.push('subdl:nokey');
         else if (!dlCode) notes.push('subdl:nolang');
@@ -660,7 +748,20 @@ var SubSearch = (function () {
                             return m ? (+m[1] === s && +m[2] === e) : false;
                         };
                     }
-                    var pick = ZipRead.pickSubtitle(entries, want) || ZipRead.pickSubtitle(entries);
+                    var pick = want ? ZipRead.pickSubtitle(entries, want) : null;
+                    if (!pick) {
+                        /* Nothing in the pack names this episode.  When the
+                         * pack names episodes at all, another one's file is
+                         * the wrong answer and saying so is the right one
+                         * (1.0.6 test 9).  A pack that names none of them is
+                         * all the app can go on, so it takes the best file. */
+                        var namesAny = false;
+                        for (var ei = 0; ei < entries.length; ei++) {
+                            if (episodeOf(entries[ei].name)) { namesAny = true; break; }
+                        }
+                        if (want && namesAny) { cb(new Error('noepisode')); return; }
+                        pick = ZipRead.pickSubtitle(entries);
+                    }
                     if (!pick) { cb(new Error('the pack holds no subtitle file')); return; }
                     bytes = pick.data;
                     name = pick.name;
@@ -677,6 +778,7 @@ var SubSearch = (function () {
 
     return {
         parse: parse, tokens: tokens, similarity: similarity, stripTags: stripTags, dropGroup: dropGroup,
+        episodeOf: episodeOf, otherEpisode: otherEpisode, sameEpisode: sameEpisode, episodeLabel: episodeLabel,
         subdlLang: subdlLang, ssLang: ssLang,
         subdlUrl: subdlUrl, mapSubdl: mapSubdl, titleQueries: titleQueries,
         subdlSearch: subdlSearch,

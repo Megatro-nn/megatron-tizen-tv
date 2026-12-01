@@ -4819,14 +4819,16 @@
         'subsource:nomatch':   'subs.noteSubsourceNoMatch',
         'subsource:badkey':    'subs.noteSubsourceBadKey',
         'subsource:error':     'subs.noteSubsourceError',
-        'timeout':             'subs.noteTimeout'
+        'timeout':             'subs.noteTimeout',
+        'name:noepisode':      'subs.noteNoEpisode',
+        'pack:noepisode':      'subs.packNoEpisode'
     };
-    function subNoteText(notes) {
+    function subNoteText(notes, q) {
         var out = [];
         (notes || []).forEach(function (n) {
             var k = NOTE_KEYS[n];
             if (!k) return;
-            var text = I18n.t(k);
+            var text = n === 'pack:noepisode' ? I18n.t(k, SubSearch.episodeLabel(q)) : I18n.t(k);
             if (out.indexOf(text) < 0) out.push(text);
         });
         return out.join(' · ');
@@ -4885,10 +4887,24 @@
 
     /* The popup: the film once at the top, the two escapes pinned above the
      * rows, one row per release showing only what differs (1.0.6). */
-    function showSubResults(list, notes, name, lang) {
-        var one = SubSearch.autoPick(list);
-        if (one) { applySubtitle(one, name, lang); return; }
+    function showSubResults(list, notes, name, lang, skipAuto) {
+        notes = notes || [];
         var q = SubSearch.parse(name);
+        var one = skipAuto ? null : SubSearch.autoPick(list, q);
+        if (one) {
+            applySubtitle(one, name, lang, function (ok, err) {
+                if (ok) return;
+                /* The one clear match was a pack without this episode: say
+                 * so and open the list, instead of a "failed" and nothing
+                 * (1.0.6 test 9). */
+                if (err && err.message === 'noepisode') {
+                    var extra = notes.slice();
+                    if (extra.indexOf('pack:noepisode') < 0) extra.push('pack:noepisode');
+                    showSubResults(list, extra, name, lang, true);
+                }
+            });
+            return;
+        }
         var head = [
             { code: 'lang', name: I18n.t('subs.langRow', LanguageList.nameFor(lang)) },
             { code: 'edit', name: I18n.t('subs.changeName') }
@@ -4941,14 +4957,16 @@
             picking = true;
             var li = rowOf(code);
             markRows(li, 'downloading');
-            applySubtitle(c, name, lang, function (ok) {
+            applySubtitle(c, name, lang, function (ok, err) {
                 picking = false;
                 /* Only close the list this download was started from: the
                  * user may have opened another since. */
                 if (ok) { if (pickerRun === run) closePicker(); return; }
+                if (err && err.message === 'noepisode')
+                    UI.toast(I18n.t('subs.packNoEpisode', SubSearch.episodeLabel(q)));
                 markRows(li, 'failed');
             });
-        }, function () { return picking; }, head, subNoteText(notes), SubSearch.titleLine(q));
+        }, function () { return picking; }, head, subNoteText(notes, q), SubSearch.titleLine(q));
         run = pickerRun;
         document.getElementById('picker').classList.add('side');
     }
@@ -5034,7 +5052,17 @@
         var targetUri = state.playingUri;
         SubSearch.download(candidate, { name: videoName, lang: lang, subsourceKey: keys.subsource },
             function (err, got) {
-                if (err || !got) { UI.toast(I18n.t('subs.failed')); if (cb) cb(false); return; }
+                if (err || !got) {
+                    /* A pack that holds no file for this episode is not the
+                     * same failure as a broken download, and must not read
+                     * like one (1.0.6 test 9). */
+                    if (err && err.message === 'noepisode')
+                        UI.toast(I18n.t('subs.packNoEpisode',
+                                        SubSearch.episodeLabel(SubSearch.parse(videoName))));
+                    else UI.toast(I18n.t('subs.failed'));
+                    if (cb) cb(false, err);
+                    return;
+                }
                 SubStore.save(targetUri, got.text,
                     { name: got.name, lang: lang, provider: candidate.provider },
                     function (err2, entry) {
