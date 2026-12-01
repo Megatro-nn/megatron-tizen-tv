@@ -809,10 +809,15 @@ html[data-bgon="1"] #view-settings { background: rgba(10, 15, 24, .94); }
 .settings-content::-webkit-scrollbar { display: none; }
 /* One column: the headers and the rows inside them share the same width,
  * so a collapsed section and an expanded one read as the same list. */
+/* The rows of a section sit inside it: indented from the title's edge, on
+ * a rule that ties them to it. */
 .settings-group {
     width: 100%;
     box-sizing: border-box;
-    margin: 0 0 24px;
+    margin: 0 0 26px;
+    padding-left: 30px;
+    border-left: 3px solid var(--border);
+    margin-left: 2px;
 }
 .settings-group .settings-row:last-child { margin-bottom: 0; }
 .settings-row {
@@ -835,7 +840,7 @@ html[data-bgon="1"] #view-settings { background: rgba(10, 15, 24, .94); }
     background: var(--bg-card-h);
     box-shadow: 0 0 0 4px var(--accent-soft);
 }
-.settings-label { font-size: 24px; }
+.settings-label { font-size: 21px; }
 
 /* SMB text fields: stack the label above a full-width input so the focusable
  * <input> shares the same horizontal centre as the full-width button rows.
@@ -863,7 +868,7 @@ html[data-bgon="1"] #view-settings { background: rgba(10, 15, 24, .94); }
     outline: none;
 }
 .settings-value {
-    font-size: 20px;
+    font-size: 18px;
     color: var(--accent);
     font-weight: 500;
 }
@@ -888,9 +893,9 @@ html[data-bgon="1"] #view-settings { background: rgba(10, 15, 24, .94); }
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 20px 28px;
-    margin: 0 0 12px;
-    background: var(--bg-card);
+    padding: 24px 30px;
+    margin: 0 0 10px;
+    background: var(--bg-card-h);
     border: 3px solid var(--border);
     border-radius: var(--r);
     color: var(--fg);
@@ -898,12 +903,16 @@ html[data-bgon="1"] #view-settings { background: rgba(10, 15, 24, .94); }
     cursor: pointer;
     transition: border-color .15s ease, background .15s ease, color .15s ease;
 }
+/* A section title is a heading, not another row: larger, bolder, on its own
+ * surface, with the rows inset beneath it (1.0.6 test 5). */
 .settings-section-toggle .settings-section-title {
     margin: 0;
     color: var(--fg);
-    font-size: 22px;
-    letter-spacing: 1.5px;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: 2px;
 }
+.settings-section-toggle[aria-expanded="true"] { background: var(--bg-card-h); }
 .settings-section-toggle:focus,
 .settings-section-toggle.focused {
     border-color: var(--accent);
@@ -913,7 +922,7 @@ html[data-bgon="1"] #view-settings { background: rgba(10, 15, 24, .94); }
     box-shadow: 0 0 0 4px var(--accent-soft);
 }
 .settings-section-chev {
-    font-size: 20px;
+    font-size: 30px;
     color: var(--fg-dim);
     transition: transform .15s ease;
     margin-left: 16px;
