@@ -72,7 +72,6 @@
   "settings.subBg": "Felirat háttere",
   "cast.section": "Küldés másik eszközről",
   "cast.headline": "Küldjön linket a TV-re",
-  "cast.scan": "A párosításhoz olvassa be a QR-kódot.",
   "cast.orGoTo": "Vagy nyissa meg ezt: {0}, és írja be a kódot: {1}.",
   "smb.section": "SMB hálózati megosztás",
   "smb.host": "Szerver (IP/gazdagép)",

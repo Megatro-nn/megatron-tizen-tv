@@ -72,7 +72,6 @@
   "settings.subBg": "רקע כתוביות",
   "cast.section": "שידור ממכשיר אחר",
   "cast.headline": "שלחו קישור לטלוויזיה",
-  "cast.scan": "סרקו את קוד ה-QR לצימוד.",
   "cast.orGoTo": "או היכנסו אל {0} והזינו את הקוד {1}.",
   "smb.section": "תיקיית רשת SMB",
   "smb.host": "שרת (IP/מארח)",

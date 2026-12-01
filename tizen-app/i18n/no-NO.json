@@ -72,7 +72,6 @@
   "settings.subBg": "Bakgrunn for undertekst",
   "cast.section": "Cast fra en annen enhet",
   "cast.headline": "Cast en lenke til TV-en",
-  "cast.scan": "Skann QR-koden for å pare.",
   "cast.orGoTo": "Eller gå til {0} og skriv inn koden {1}.",
   "smb.section": "SMB-nettverksdeling",
   "smb.host": "Server (IP/vert)",

@@ -72,7 +72,6 @@
   "settings.subBg": "Fundo das legendas",
   "cast.section": "Transmitir a partir de outro dispositivo",
   "cast.headline": "Envie uma ligação para a sua TV",
-  "cast.scan": "Leia o código QR para emparelhar.",
   "cast.orGoTo": "Ou aceda a {0} e introduza o código {1}.",
   "smb.section": "Partilha de rede SMB",
   "smb.host": "Servidor (IP/anfitrião)",

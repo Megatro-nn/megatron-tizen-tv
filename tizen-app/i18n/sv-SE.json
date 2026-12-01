@@ -72,7 +72,6 @@
   "settings.subBg": "Undertextbakgrund",
   "cast.section": "Casta från en annan enhet",
   "cast.headline": "Casta en länk till din tv",
-  "cast.scan": "Skanna QR-koden för att parkoppla.",
   "cast.orGoTo": "Eller gå till {0} och ange koden {1}.",
   "smb.section": "SMB-nätverksresurs",
   "smb.host": "Server (IP/värd)",

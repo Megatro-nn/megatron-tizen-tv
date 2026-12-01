@@ -112,7 +112,7 @@ var Servers = (function () {
         teardownBack();
         if (!(window.VlcApp && window.VlcApp.openSettings)) return;
         window.VlcApp.openSettings();
-        var t = document.querySelector('.settings-section-toggle[data-toggle="grp-smb"]');
+        var t = document.querySelector('.settings-section-toggle[data-toggle="grp-net"]');
         if (t) UI.focusOn(t);
     }
 

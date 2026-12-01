@@ -710,16 +710,22 @@
     }
     /* "About Megatron": a QR code that opens the project page. */
     var PROJECT_URL = 'https://github.com/Megatro-nn/megatron-tizen-tv';
+    var KOFI_URL = 'https://ko-fi.com/megatronazx';
+    /* config.xml owns the real version; this is only the fallback for the
+     * moment before the TV hands it over (or if it never does).  A test keeps
+     * the two in step. */
+    var APP_VERSION = '1.0.6';
+    /* About carries no QR code any more: every code lives in one place,
+     * Settings > Phone & QR codes (1.0.6 test 6).  About shows the version
+     * and the project address as plain text. */
     function renderAboutBlock() {
-        var urlEl = document.getElementById('about-url'), qrEl = document.getElementById('about-qr');
+        var urlEl = document.getElementById('about-url');
         if (urlEl) urlEl.textContent = PROJECT_URL.replace(/^https?:\/\//, '');
-        if (!qrEl || typeof qrcode === 'undefined') return;
-        try {
-            var qr = qrcode(0, 'M');
-            qr.addData(PROJECT_URL);
-            qr.make();
-            qrEl.innerHTML = '<img alt="" style="width:100%;height:100%;image-rendering:pixelated" src="' + qr.createDataURL(8, 8) + '">';
-        } catch (e) { qrEl.textContent = ''; }
+        var verEl = document.getElementById('about-version');
+        if (verEl) {
+            var v = (typeof TvInfo !== 'undefined' && TvInfo.getAppVersion) ? TvInfo.getAppVersion() : '';
+            verEl.textContent = v || APP_VERSION;
+        }
     }
     function urlBaseName(url) {
         try {
@@ -4545,7 +4551,8 @@
         pair:      function () { return (typeof UrlDrop !== 'undefined') ? UrlDrop.deviceUrl() : ''; },
         subdl:     function () { return KEY_PAGES.subdl; },
         subsource: function () { return KEY_PAGES.subsource; },
-        project:   function () { return PROJECT_URL; }
+        project:   function () { return PROJECT_URL; },
+        kofi:      function () { return KOFI_URL; }
     };
     function renderQrHub() {
         Object.keys(QR_TARGETS).forEach(function (id) {
@@ -4568,7 +4575,7 @@
         if (!body) return;
         var opening = body.classList.contains('hidden');
         /* Only one open at a time, like the sections above it. */
-        document.querySelectorAll('#grp-qr .settings-qr-body').forEach(function (b) {
+        document.querySelectorAll('#grp-phone .settings-qr-body').forEach(function (b) {
             b.classList.add('hidden');
         });
         body.classList.toggle('hidden', !opening);
@@ -4582,19 +4589,19 @@
      * puts back only those (1.0.6).  Sections not listed here (SMB, WebDAV,
      * media server, QR codes, backup, debugging) keep no settings of their
      * own, so they get no reset row. */
+    /* Seven sections (1.0.6 test 6).  Each one resets everything filed under
+     * it, whichever block inside it the setting came from. */
     var SECTION_KEYS = {
-        'grp-settings.secPlayback':    ['resumeMode', 'autoPlay', 'repeatMode', 'shuffle',
-                                        'aspectMode', 'timeMode', 'skipShort', 'skipLong'],
-        'grp-settings.secAudioSub':    ['audioLang', 'subtitleLang', 'subtitleLang2'],
-        'grp-subs':                    ['subDownloadLang', 'subdlKey', 'subsourceKey'],
-        'grp-settings.subAppearance':  ['subtitleSize', 'subtitleFont', 'subtitleColor',
-                                        'subtitleWeight', 'subtitlePosition', 'subtitleBg',
-                                        'subtitleOutline', 'subtitleShadow', 'subtitleOpacity'],
-        'grp-settings.secBrowsing':    ['browseFilter', 'showHidden', 'folderPlayRows',
-                                        'slideshowSeconds'],
-        'grp-settings.secAppearance':  ['theme', 'accent', 'textSize', 'background', 'fanart'],
-        'grp-settings.secGeneral':     ['uiLanguage', 'startScreen', 'clockFormat', 'recentHistory'],
-        'grp-settings.secNetwork':     ['networkAccess', 'localRelay', 'smartRouting']
+        'grp-playback':   ['resumeMode', 'autoPlay', 'repeatMode', 'shuffle', 'aspectMode',
+                           'timeMode', 'skipShort', 'skipLong', 'startScreen', 'recentHistory',
+                           'browseFilter', 'showHidden', 'folderPlayRows', 'slideshowSeconds'],
+        'grp-subtitles':  ['audioLang', 'subtitleLang', 'subtitleLang2', 'subDownloadLang',
+                           'subdlKey', 'subsourceKey', 'subtitleSize', 'subtitleFont',
+                           'subtitleColor', 'subtitleWeight', 'subtitlePosition', 'subtitleBg',
+                           'subtitleOutline', 'subtitleShadow', 'subtitleOpacity'],
+        'grp-look':       ['theme', 'accent', 'textSize', 'background', 'fanart',
+                           'uiLanguage', 'clockFormat'],
+        'grp-net':        ['networkAccess', 'localRelay', 'smartRouting']
     };
     /* A reset row at the end of each section that owns settings. */
     function ensureSectionResetRows() {
@@ -4628,23 +4635,23 @@
         }, null, null, I18n.t('settings.resetHint'));
     }
     var SECTION_SUMMARY = {
-        'grp-subs': function () {
+        'grp-subtitles': function () {
             var k = subKeys(), have = (k.subdl ? 1 : 0) + (k.subsource ? 1 : 0);
             return LanguageList.nameFor(subLanguage() || '') + ' · ' +
                    (have === 0 ? I18n.t('sum.keysNone')
                   : have === 2 ? I18n.t('sum.keysSet') : I18n.t('sum.keysOne'));
         },
-        'grp-settings.secPlayback': function () {
+        'grp-playback': function () {
             return I18n.t(Settings.get('autoPlay') ? 'common.on' : 'common.off');
         },
-        'grp-settings.secAudioSub': function () {
-            return LanguageList.nameFor(Settings.get('audioLang'));
-        },
-        'grp-settings.secAppearance': function () {
+        'grp-look': function () {
             return I18n.t(THEME_KEYS[appearanceCode('theme', THEME_KEYS, 'dark')]);
         },
-        'grp-settings.secNetwork': function () {
+        'grp-net': function () {
             return networkLevelName(NetworkAccess.level());
+        },
+        'grp-about': function () {
+            return (typeof TvInfo !== 'undefined' && TvInfo.getAppVersion) ? TvInfo.getAppVersion() : '';
         }
     };
     function renderSectionSummaries() {
@@ -4658,7 +4665,7 @@
                 t.insertBefore(span, t.querySelector('.settings-section-chev'));
             }
             span.textContent = fn ? fn() : '';
-            var needs = (id === 'grp-subs' && !subKeys().subdl && !subKeys().subsource);
+            var needs = (id === 'grp-subtitles' && !subKeys().subdl && !subKeys().subsource);
             t.classList.toggle('attention', !!needs);
         });
     }
@@ -4666,7 +4673,7 @@
         var el = document.getElementById(provider + '-key-qr');
         var urlEl = document.getElementById(provider + '-key-url');
         if (urlEl) urlEl.textContent = KEY_PAGES[provider].replace(/^https?:\/\//, '');
-        drawQr(el, KEY_PAGES[provider], 4);
+        if (el) drawQr(el, KEY_PAGES[provider], 4);
     }
     function refreshSubKeysUi() {
         var el = document.getElementById('sub-saved-count');
@@ -4944,7 +4951,7 @@
      * field under the cursor. */
     function openKeySettings() {
         openSettings();
-        openSettingsSection('grp-subs');
+        openSettingsSection('grp-subtitles');
         var el = document.getElementById(Settings.get('subdlKey') ? 'subsource-key' : 'subdl-key');
         if (el) { UI.refreshFocusables(); UI.focusOn(el); }
     }

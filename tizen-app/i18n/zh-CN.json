@@ -72,7 +72,6 @@
   "settings.subBg": "字幕背景",
   "cast.section": "从其他设备投送",
   "cast.headline": "将链接投送到电视",
-  "cast.scan": "扫描二维码进行配对。",
   "cast.orGoTo": "或访问 {0} 并输入代码 {1}。",
   "smb.section": "SMB 网络共享",
   "smb.host": "服务器（IP/主机名）",

@@ -72,7 +72,6 @@
   "settings.subBg": "Sfondo sottotitoli",
   "cast.section": "Trasmetti da un altro dispositivo",
   "cast.headline": "Invia un link alla TV",
-  "cast.scan": "Scansiona il codice QR per associare.",
   "cast.orGoTo": "Oppure vai su {0} e inserisci il codice {1}.",
   "smb.section": "Condivisione di rete SMB",
   "smb.host": "Server (IP/host)",

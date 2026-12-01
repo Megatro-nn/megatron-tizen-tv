@@ -70,7 +70,7 @@ function load(opts) {
         document: {
             createElement: function () { return el(); },
             getElementById: function (id) { return id === 'browse-list' ? list : el(); },
-            querySelector: function (sel) { return /grp-smb/.test(sel) ? toggle : null; }
+            querySelector: function (sel) { return /grp-net/.test(sel) ? toggle : null; }
         },
         window: { VlcApp: { home: function () { views.push('home'); }, openSettings: function () { views.push('settings'); } } }
     };

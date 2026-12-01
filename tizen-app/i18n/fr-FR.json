@@ -72,7 +72,6 @@
   "settings.subBg": "Fond des sous-titres",
   "cast.section": "Diffuser depuis un autre appareil",
   "cast.headline": "Envoyez un lien vers votre TV",
-  "cast.scan": "Scannez le QR code pour associer l’appareil.",
   "cast.orGoTo": "Ou allez sur {0} et saisissez le code {1}.",
   "smb.section": "Partage réseau SMB",
   "smb.host": "Serveur (IP/hôte)",

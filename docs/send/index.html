@@ -27,6 +27,13 @@ header h1{font-size:24px;font-weight:700;letter-spacing:-.3px;flex:1}header h1 s
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:20px;margin-bottom:14px}
 .card h2{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--mute);font-weight:600;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
 input{width:100%;background:var(--field);border:2px solid transparent;border-radius:12px;color:var(--fg);padding:14px;font-size:16px;font-family:Consolas,ui-monospace,monospace}
+#keysCard input{margin-bottom:10px}
+#keysStatus{min-height:0;margin-top:10px;font-size:14px;color:var(--mute)}
+#keysStatus:empty{display:none}
+#keysStatus.ok{color:var(--accent)}#keysStatus.bad{color:var(--bad)}
+#keysSaved{margin-top:8px}#keysSaved:empty{display:none}
+#keysSaved .forget{margin-left:10px}
+.tag{font-size:11px;letter-spacing:1px;color:var(--mute);opacity:.8}
 input::placeholder{color:var(--mute);opacity:.7}
 input:focus{outline:none;border-color:var(--accent)}
 button{font:inherit;cursor:pointer;border:2px solid transparent;border-radius:999px;transition:transform .1s ease}
@@ -88,13 +95,17 @@ footer{text-align:center;color:var(--mute);font-size:12px;padding-top:18px}foote
   <p class="hint">The TV picks up one link at a time, the newest one. Send them one by one.</p>
 </section>
 
-<section class="card hide" id="recentCard">
-  <h2>Subtitle keys <span class="lnk">optional</span></h2>
-  <p class="hint">Type a key once here instead of with the TV remote. The TV takes it from Settings &rarr; Subtitles &rarr; Get keys from your phone.</p>
+<section class="card" id="keysCard">
+  <h2>Subtitle keys <span class="tag">optional</span></h2>
+  <p class="hint">Type a key once here instead of with the TV remote. On the TV: <b>Settings, Subtitle downloads, Get keys from your phone</b>.</p>
   <input id="kdl" type="password" autocomplete="off" spellcheck="false" placeholder="SubDL key">
   <input id="ksrc" type="password" autocomplete="off" spellcheck="false" placeholder="SubSource key">
   <button class="o" id="sendkeys" type="button">Send keys to TV</button>
+  <p id="keysStatus"></p>
+  <p class="hint" id="keysSaved"></p>
+</section>
 
+<section class="card hide" id="recentCard">
   <h2>Recently sent <button class="lnk" id="clear" type="button">Clear</button></h2>
   <div id="recent"></div>
 </section>
@@ -165,11 +176,33 @@ footer{text-align:center;color:var(--mute);font-size:12px;padding-top:18px}foote
   });
   $('clear').addEventListener('click', function () { save(LS_R, []); render(); });
 
+  /* Subtitle keys: same message the phone apps send, so the TV behaves the same
+   * whichever one he uses. Saved here so the card can show what is on this
+   * phone, first and last characters only. */
+  function setKeysStatus(t, k) { var e = $('keysStatus'); e.textContent = t || ''; e.className = k || ''; }
+  function maskKey(k) {
+    var s = (k || '').trim();
+    return s.length > 4 ? s.slice(0, 2) + new Array(s.length - 3).join('\u2022') + s.slice(-2) : s;
+  }
+  function showSavedKeys() {
+    var a = store('mg_subdl') || '', b = store('mg_subsource') || '';
+    var parts = [];
+    if (a) parts.push('SubDL ' + maskKey(a));
+    if (b) parts.push('SubSource ' + maskKey(b));
+    var el = $('keysSaved');
+    if (!parts.length) { el.innerHTML = ''; return; }
+    el.innerHTML = 'Saved on this phone: ' + esc(parts.join('  \u00b7  ')) +
+      ' <button class="lnk forget" id="forgetkeys" type="button">Forget</button>';
+    $('forgetkeys').addEventListener('click', function () {
+      store('mg_subdl', ''); store('mg_subsource', '');
+      showSavedKeys(); setKeysStatus('Keys forgotten on this phone. The TV keeps the ones it has.', '');
+    });
+  }
   $('sendkeys').addEventListener('click', function () {
-    if (!code) { setStatus('Pair with your TV first', 'bad'); return; }
+    if (!code) { setKeysStatus('Pair with your TV first.', 'bad'); return; }
     var a = ($('kdl').value || '').trim(), b = ($('ksrc').value || '').trim();
-    if (!a && !b) { setStatus('Type at least one key', 'bad'); $('kdl').focus(); return; }
-    setStatus('Sending keys\u2026', '');
+    if (!a && !b) { setKeysStatus('Type at least one key first', 'bad'); $('kdl').focus(); return; }
+    setKeysStatus('Sending keys\u2026', '');
     fetch(NTFY + '/' + encodeURIComponent('megatron-' + code), {
       method: 'POST',
       body: 'megatron-keys ' + JSON.stringify({ subdl: a, subsource: b }),
@@ -177,10 +210,13 @@ footer{text-align:center;color:var(--mute);font-size:12px;padding-top:18px}foote
     })
       .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
-        setStatus('Keys sent. On the TV open Settings \u2192 Subtitles \u2192 Get keys from your phone.', 'ok');
+        if (a) store('mg_subdl', a);
+        if (b) store('mg_subsource', b);
+        setKeysStatus('Keys sent. On the TV: Settings, Subtitle downloads, Get keys from your phone.', 'ok');
         $('kdl').value = ''; $('ksrc').value = '';
+        showSavedKeys();
       })
-      .catch(function (e) { setStatus('Failed to send keys (' + e.message + ')', 'bad'); });
+      .catch(function (e) { setKeysStatus('Could not send the keys (' + e.message + ')', 'bad'); });
   });
 
   function pull(text) { var m = /(https?|rtsp|rtmp):\/\/\S+/.exec(text || ''); return (m ? m[0] : (text || '')).trim(); }
@@ -211,7 +247,7 @@ footer{text-align:center;color:var(--mute);font-size:12px;padding-top:18px}foote
 
   var qUrl = new URLSearchParams(location.search).get('url');
   if (qUrl) $('url').value = qUrl;
-  showCode(); render();
+  showCode(); render(); showSavedKeys();
 })();
 </script>
 </body>

@@ -72,7 +72,6 @@
   "settings.subBg": "字幕の背景",
   "cast.section": "他のデバイスからキャスト",
   "cast.headline": "リンクをテレビにキャスト",
-  "cast.scan": "QRコードを読み取ってペアリングします。",
   "cast.orGoTo": "または{0}にアクセスし、コード{1}を入力してください。",
   "smb.section": "SMBネットワーク共有",
   "smb.host": "サーバー（IP/ホスト名）",

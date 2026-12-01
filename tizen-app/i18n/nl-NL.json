@@ -72,7 +72,6 @@
   "settings.subBg": "Achtergrond ondertitels",
   "cast.section": "Casten vanaf een ander apparaat",
   "cast.headline": "Cast een link naar uw tv",
-  "cast.scan": "Scan de QR-code om te koppelen.",
   "cast.orGoTo": "Of ga naar {0} en voer code {1} in.",
   "smb.section": "SMB-netwerkshare",
   "smb.host": "Server (IP/host)",

@@ -72,7 +72,6 @@
   "settings.subBg": "Nền phụ đề",
   "cast.section": "Truyền từ thiết bị khác",
   "cast.headline": "Gửi liên kết đến TV của bạn",
-  "cast.scan": "Quét mã QR để ghép nối.",
   "cast.orGoTo": "Hoặc truy cập {0} và nhập mã {1}.",
   "smb.section": "Thư mục chia sẻ mạng SMB",
   "smb.host": "Máy chủ (IP/host)",

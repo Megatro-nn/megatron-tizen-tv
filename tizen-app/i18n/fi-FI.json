@@ -72,7 +72,6 @@
   "settings.subBg": "Tekstityksen tausta",
   "cast.section": "Lähetä toiselta laitteelta",
   "cast.headline": "Lähetä linkki TV:hen",
-  "cast.scan": "Muodosta pari skannaamalla QR-koodi.",
   "cast.orGoTo": "Tai siirry osoitteeseen {0} ja anna koodi {1}.",
   "smb.section": "SMB-verkkojako",
   "smb.host": "Palvelin (IP/isäntä)",

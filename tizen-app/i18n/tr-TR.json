@@ -72,7 +72,6 @@
   "settings.subBg": "Altyazı arka planı",
   "cast.section": "Başka bir cihazdan gönder",
   "cast.headline": "TV'nize bir bağlantı gönderin",
-  "cast.scan": "Eşleştirmek için QR kodu tarayın.",
   "cast.orGoTo": "Veya şu adrese gidin: {0} ve şu kodu girin: {1}.",
   "smb.section": "SMB ağ paylaşımı",
   "smb.host": "Sunucu (IP/ana bilgisayar)",

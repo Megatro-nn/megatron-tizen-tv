@@ -72,7 +72,6 @@
   "settings.subBg": "Fons dels subtítols",
   "cast.section": "Envia des d’un altre dispositiu",
   "cast.headline": "Envia un enllaç al televisor",
-  "cast.scan": "Escaneja el codi QR per vincular.",
   "cast.orGoTo": "O ves a {0} i introdueix el codi {1}.",
   "smb.section": "Carpeta de xarxa SMB",
   "smb.host": "Servidor (IP/host)",

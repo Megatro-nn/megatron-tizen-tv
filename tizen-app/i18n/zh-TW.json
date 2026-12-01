@@ -72,7 +72,6 @@
   "settings.subBg": "字幕背景",
   "cast.section": "從其他裝置投放",
   "cast.headline": "將連結投放到電視",
-  "cast.scan": "掃描 QR 碼以進行配對。",
   "cast.orGoTo": "或前往 {0} 並輸入代碼 {1}。",
   "smb.section": "SMB 網路共用資料夾",
   "smb.host": "伺服器（IP/主機名稱）",

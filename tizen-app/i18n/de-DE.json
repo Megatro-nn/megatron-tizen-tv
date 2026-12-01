@@ -72,7 +72,6 @@
   "settings.subBg": "Untertitelhintergrund",
   "cast.section": "Von einem anderen Gerät senden",
   "cast.headline": "Einen Link an Ihren TV senden",
-  "cast.scan": "Scannen Sie den QR-Code zum Koppeln.",
   "cast.orGoTo": "Oder rufen Sie {0} auf und geben Sie den Code {1} ein.",
   "smb.section": "SMB-Netzwerkfreigabe",
   "smb.host": "Server (IP/Host)",

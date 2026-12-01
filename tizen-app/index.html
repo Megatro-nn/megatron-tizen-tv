@@ -326,246 +326,218 @@
     </header>
 
     <div class="settings-content">
-        <button class="settings-section-toggle" data-toggle="grp-settings.secPlayback" aria-expanded="false">
+        <button class="settings-section-toggle" data-toggle="grp-playback" aria-expanded="false">
             <span class="settings-section-title" data-i18n="settings.secPlayback">Playback</span>
             <span class="settings-section-chev" aria-hidden="true">▸</span>
         </button>
-        <div class="settings-group is-collapsed" id="grp-settings.secPlayback">
+        <div class="settings-group is-collapsed" id="grp-playback">
+
             <button class="settings-row" data-action="setting-resume-mode">
-                <div class="settings-label" data-i18n="settings.resume">Resume playback</div>
-                <div class="settings-value" id="setting-resume-mode-value">Ask</div>
+            <div class="settings-label" data-i18n="settings.resume">Resume playback</div>
+            <div class="settings-value" id="setting-resume-mode-value">Ask</div>
             </button>
             <button class="settings-row" data-action="setting-auto-play">
-                <div class="settings-label" data-i18n="settings.autoPlay">Auto-play next file</div>
-                <div class="settings-value" id="setting-auto-play-value">On</div>
+            <div class="settings-label" data-i18n="settings.autoPlay">Auto-play next file</div>
+            <div class="settings-value" id="setting-auto-play-value">On</div>
             </button>
             <button class="settings-row" data-action="setting-repeat-mode">
-                <div class="settings-label" data-i18n="settings.repeatMode">Repeat mode</div>
-                <div class="settings-value" id="setting-repeat-mode-value">Off</div>
+            <div class="settings-label" data-i18n="settings.repeatMode">Repeat mode</div>
+            <div class="settings-value" id="setting-repeat-mode-value">Off</div>
             </button>
             <button class="settings-row" data-action="setting-shuffle">
-                <div class="settings-label" data-i18n="settings.shuffle">Shuffle playlist</div>
-                <div class="settings-value" id="setting-shuffle-value">Off</div>
+            <div class="settings-label" data-i18n="settings.shuffle">Shuffle playlist</div>
+            <div class="settings-value" id="setting-shuffle-value">Off</div>
             </button>
             <button class="settings-row" data-action="setting-aspect-mode">
-                <div class="settings-label" data-i18n="settings.aspect">Video aspect ratio</div>
-                <div class="settings-value" id="setting-aspect-mode-value">Fit screen (keep black bars)</div>
+            <div class="settings-label" data-i18n="settings.aspect">Video aspect ratio</div>
+            <div class="settings-value" id="setting-aspect-mode-value">Fit screen (keep black bars)</div>
             </button>
             <button class="settings-row" data-action="setting-time-mode">
-                <div class="settings-label" data-i18n="settings.timeMode">Time shown on the bar</div>
-                <div class="settings-value" id="setting-time-mode-value"></div>
+            <div class="settings-label" data-i18n="settings.timeMode">Time shown on the bar</div>
+            <div class="settings-value" id="setting-time-mode-value"></div>
             </button>
             <button class="settings-row" data-action="setting-skip-short">
-                <div class="settings-label" data-i18n="settings.skipShort">Skip length (◄ ►)</div>
-                <div class="settings-value" id="setting-skip-short-value"></div>
+            <div class="settings-label" data-i18n="settings.skipShort">Skip length (◄ ►)</div>
+            <div class="settings-value" id="setting-skip-short-value"></div>
             </button>
             <button class="settings-row" data-action="setting-skip-long">
-                <div class="settings-label" data-i18n="settings.skipLong">Skip length (FF / RW)</div>
-                <div class="settings-value" id="setting-skip-long-value"></div>
+            <div class="settings-label" data-i18n="settings.skipLong">Skip length (FF / RW)</div>
+            <div class="settings-value" id="setting-skip-long-value"></div>
             </button>
-        </div>
+            <button class="settings-row" data-action="setting-start-screen">
+            <div class="settings-label" data-i18n="settings.startScreen">Start screen</div>
+            <div class="settings-value" id="setting-start-screen-value">Home screen</div>
+            </button>
+            <button class="settings-row" data-action="setting-recent">
+            <div class="settings-label" data-i18n="home.recent">Recently Played</div>
+            <div class="settings-value" id="setting-recent-value">On</div>
+            </button>
+            <button class="settings-row" data-action="setting-recent-clear">
+            <span class="settings-label" data-i18n="settings.recentClear">Clear Recently Played</span>
+            </button>
+            <div class="settings-subhead" data-i18n="settings.secBrowsing">Browsing</div>
 
-        <button class="settings-section-toggle" data-toggle="grp-settings.secAudioSub" aria-expanded="false">
-            <span class="settings-section-title" data-i18n="settings.secAudioSub">Audio and subtitles</span>
-            <span class="settings-section-chev" aria-hidden="true">▸</span>
-        </button>
-        <div class="settings-group is-collapsed" id="grp-settings.secAudioSub">
-            <button class="settings-row" data-action="setting-audio-lang">
-                <div class="settings-label" data-i18n="settings.audioLang">Preferred audio language</div>
-                <div class="settings-value" id="setting-audio-lang-value">Auto</div>
-            </button>
-            <button class="settings-row" data-action="setting-subtitle-lang">
-                <div class="settings-label" data-i18n="settings.subtitleLang">Preferred subtitle language</div>
-                <div class="settings-value" id="setting-subtitle-lang-value">Off</div>
-            </button>
-            <button class="settings-row" data-action="setting-subtitle-lang2">
-                <div class="settings-label" data-i18n="settings.subtitleLang2">Second subtitle language</div>
-                <div class="settings-value" id="setting-subtitle-lang2-value">None</div>
-            </button>
-        </div>
-
-        <button class="settings-section-toggle" data-toggle="grp-subs" aria-expanded="false">
-            <span class="settings-section-title" data-i18n="settings.secSubDownloads">Subtitle downloads</span>
-            <span class="settings-section-chev" aria-hidden="true">▸</span>
-        </button>
-        <div class="settings-group is-collapsed" id="grp-subs">
-            <button class="settings-row" data-action="setting-sub-download-lang">
-                <div class="settings-label" data-i18n="settings.subDownloadLang">Language to look subtitles up in</div>
-                <div class="settings-value" id="setting-sub-download-lang-value">Same as subtitles</div>
-            </button>
-            <label class="settings-row settings-row-input">
-                <span class="settings-label" data-i18n="settings.subdlKey">SubDL key</span>
-                <input id="subdl-key" type="text" autocomplete="off" spellcheck="false" autocapitalize="off">
-            </label>
-            <div class="settings-keyqr">
-                <div class="settings-keyqr-code" id="subdl-key-qr"></div>
-                <div class="settings-hint"><span data-i18n="subs.getKey">Get a free key</span> · <span class="pair-emph" id="subdl-key-url"></span></div>
-            </div>
-            <label class="settings-row settings-row-input">
-                <span class="settings-label" data-i18n="settings.subsourceKey">SubSource key</span>
-                <input id="subsource-key" type="text" autocomplete="off" spellcheck="false" autocapitalize="off">
-            </label>
-            <div class="settings-keyqr">
-                <div class="settings-keyqr-code" id="subsource-key-qr"></div>
-                <div class="settings-hint"><span data-i18n="subs.getKey">Get a free key</span> · <span class="pair-emph" id="subsource-key-url"></span></div>
-            </div>
-            <button class="settings-row" data-action="sub-keys-test">
-                <div class="settings-label" data-i18n="subs.testKeys">Test keys</div>
-                <div class="settings-value" id="sub-keys-test-value" data-i18n="subs.notTested">Not tested</div>
-            </button>
-            <button class="settings-row" data-action="sub-keys-pull">
-                <div class="settings-label" data-i18n="subs.pullKeys">Get keys from your phone</div>
-                <div class="settings-value" id="sub-keys-pull-value" data-i18n="subs.pullHint">Type them once on the phone page</div>
-            </button>
-            <button class="settings-row" data-action="sub-clear-saved">
-                <div class="settings-label" data-i18n="subs.savedLabel">Downloaded subtitles</div>
-                <div class="settings-value" id="sub-saved-count" data-i18n="subs.noSaved">None saved</div>
-            </button>
-        </div>
-
-        <button class="settings-section-toggle" data-toggle="grp-settings.subAppearance" aria-expanded="false">
-            <span class="settings-section-title" data-i18n="settings.subAppearance">Subtitle appearance</span>
-            <span class="settings-section-chev" aria-hidden="true">▸</span>
-        </button>
-        <div class="settings-group is-collapsed" id="grp-settings.subAppearance">
-            <button class="settings-row" data-action="setting-subtitle-size">
-                <div class="settings-label" data-i18n="settings.subSize">Subtitle size</div>
-                <div class="settings-value" id="setting-subtitle-size-value">Medium</div>
-            </button>
-            <button class="settings-row" data-action="setting-subtitle-font">
-                <div class="settings-label" data-i18n="settings.subFont">Subtitle font</div>
-                <div class="settings-value" id="setting-subtitle-font-value">Sans-serif</div>
-            </button>
-            <button class="settings-row" data-action="setting-subtitle-color">
-                <div class="settings-label" data-i18n="settings.subColor">Subtitle colour</div>
-                <div class="settings-value" id="setting-subtitle-color-value">White</div>
-            </button>
-            <button class="settings-row" data-action="setting-subtitle-weight">
-                <div class="settings-label" data-i18n="settings.subWeight">Subtitle weight</div>
-                <div class="settings-value" id="setting-subtitle-weight-value">Normal</div>
-            </button>
-            <button class="settings-row" data-action="setting-subtitle-position">
-                <div class="settings-label" data-i18n="settings.subPosition">Subtitle position</div>
-                <div class="settings-value" id="setting-subtitle-position-value">Bottom</div>
-            </button>
-            <button class="settings-row" data-action="setting-subtitle-bg">
-                <div class="settings-label" data-i18n="settings.subBg">Subtitle background</div>
-                <div class="settings-value" id="setting-subtitle-bg-value">None</div>
-            </button>
-            <button class="settings-row" data-action="setting-subtitle-outline">
-                <div class="settings-label" data-i18n="settings.subOutline">Subtitle outline</div>
-                <div class="settings-value" id="setting-subtitle-outline-value">Medium</div>
-            </button>
-            <button class="settings-row" data-action="setting-subtitle-shadow">
-                <div class="settings-label" data-i18n="settings.subShadow">Subtitle shadow</div>
-                <div class="settings-value" id="setting-subtitle-shadow-value">Soft</div>
-            </button>
-            <button class="settings-row" data-action="setting-subtitle-opacity">
-                <div class="settings-label" data-i18n="settings.subOpacity">Subtitle opacity</div>
-                <div class="settings-value" id="setting-subtitle-opacity-value">100%</div>
-            </button>
-            <button class="settings-row" data-action="setting-subtitle-looks">
-                <div class="settings-label" data-i18n="sub.preset.title">Subtitle looks</div>
-                <div class="settings-value" data-i18n="sub.preset.hint">Movie, Large and bold, Minimal…</div>
-            </button>
-        </div>
-
-        <button class="settings-section-toggle" data-toggle="grp-settings.secBrowsing" aria-expanded="false">
-            <span class="settings-section-title" data-i18n="settings.secBrowsing">Browsing</span>
-            <span class="settings-section-chev" aria-hidden="true">▸</span>
-        </button>
-        <div class="settings-group is-collapsed" id="grp-settings.secBrowsing">
             <button class="settings-row" data-action="setting-browse-filter">
-                <div class="settings-label" data-i18n="settings.browseFilter">File browser shows</div>
-                <div class="settings-value" id="setting-browse-filter-value">All files</div>
+            <div class="settings-label" data-i18n="settings.browseFilter">File browser shows</div>
+            <div class="settings-value" id="setting-browse-filter-value">All files</div>
             </button>
             <button class="settings-row" data-action="setting-show-hidden">
-                <div class="settings-label" data-i18n="settings.showHidden">Show hidden files</div>
-                <div class="settings-value" id="setting-show-hidden-value">Off</div>
+            <div class="settings-label" data-i18n="settings.showHidden">Show hidden files</div>
+            <div class="settings-value" id="setting-show-hidden-value">Off</div>
             </button>
             <button class="settings-row" data-action="setting-poster-cache">
-                <div class="settings-label" data-i18n="settings.posterCache">Poster cache</div>
-                <div class="settings-value" id="setting-poster-cache-value"></div>
+            <div class="settings-label" data-i18n="settings.posterCache">Poster cache</div>
+            <div class="settings-value" id="setting-poster-cache-value"></div>
             </button>
             <button class="settings-row" data-action="setting-folder-play">
-                <div class="settings-label" data-i18n="settings.folderPlayRows">Play all / Shuffle all in folders</div>
-                <div class="settings-value" id="setting-folder-play-value">On</div>
+            <div class="settings-label" data-i18n="settings.folderPlayRows">Play all / Shuffle all in folders</div>
+            <div class="settings-value" id="setting-folder-play-value">On</div>
             </button>
             <button class="settings-row" data-action="setting-slideshow-interval">
-                <div class="settings-label" data-i18n="settings.slideshow">Slideshow interval</div>
-                <div class="settings-value" id="setting-slideshow-interval-value">5 seconds</div>
+            <div class="settings-label" data-i18n="settings.slideshow">Slideshow interval</div>
+            <div class="settings-value" id="setting-slideshow-interval-value">5 seconds</div>
             </button>
         </div>
 
-        <button class="settings-section-toggle" data-toggle="grp-settings.secAppearance" aria-expanded="false">
+        <button class="settings-section-toggle" data-toggle="grp-subtitles" aria-expanded="false">
+            <span class="settings-section-title" data-i18n="settings.secSubtitles">Subtitles</span>
+            <span class="settings-section-chev" aria-hidden="true">▸</span>
+        </button>
+        <div class="settings-group is-collapsed" id="grp-subtitles">
+
+            <button class="settings-row" data-action="setting-audio-lang">
+            <div class="settings-label" data-i18n="settings.audioLang">Preferred audio language</div>
+            <div class="settings-value" id="setting-audio-lang-value">Auto</div>
+            </button>
+            <button class="settings-row" data-action="setting-subtitle-lang">
+            <div class="settings-label" data-i18n="settings.subtitleLang">Preferred subtitle language</div>
+            <div class="settings-value" id="setting-subtitle-lang-value">Off</div>
+            </button>
+            <button class="settings-row" data-action="setting-subtitle-lang2">
+            <div class="settings-label" data-i18n="settings.subtitleLang2">Second subtitle language</div>
+            <div class="settings-value" id="setting-subtitle-lang2-value">None</div>
+            </button>
+            <div class="settings-subhead" data-i18n="settings.secSubDownloads">Subtitle downloads</div>
+
+            <button class="settings-row" data-action="setting-sub-download-lang">
+            <div class="settings-label" data-i18n="settings.subDownloadLang">Language to look subtitles up in</div>
+            <div class="settings-value" id="setting-sub-download-lang-value">Same as subtitles</div>
+            </button>
+            <label class="settings-row settings-row-input">
+            <span class="settings-label" data-i18n="settings.subdlKey">SubDL key</span>
+            <input id="subdl-key" type="text" autocomplete="off" spellcheck="false" autocapitalize="off">
+            <span class="settings-key-hint" data-i18n="subs.keyFromQr">Get it from the QR code in Phone &amp; QR codes.</span>
+            </label>
+            <label class="settings-row settings-row-input">
+            <span class="settings-label" data-i18n="settings.subsourceKey">SubSource key</span>
+            <input id="subsource-key" type="text" autocomplete="off" spellcheck="false" autocapitalize="off">
+            <span class="settings-key-hint" data-i18n="subs.keyFromQr">Get it from the QR code in Phone &amp; QR codes.</span>
+            </label>
+            <button class="settings-row" data-action="sub-keys-pull">
+            <div class="settings-label" data-i18n="subs.pullKeys">Get keys from your phone</div>
+            <div class="settings-value" id="sub-keys-pull-value" data-i18n="subs.pullHint">Type them once on the phone page</div>
+            </button>
+            <button class="settings-row" data-action="sub-keys-test">
+            <div class="settings-label" data-i18n="subs.testKeys">Test keys</div>
+            <div class="settings-value" id="sub-keys-test-value" data-i18n="subs.notTested">Not tested</div>
+            </button>
+            <button class="settings-row" data-action="sub-clear-saved">
+            <div class="settings-label" data-i18n="subs.savedLabel">Downloaded subtitles</div>
+            <div class="settings-value" id="sub-saved-count" data-i18n="subs.noSaved">None saved</div>
+            </button>
+            <div class="settings-subhead" data-i18n="settings.subAppearance">Subtitle appearance</div>
+
+            <button class="settings-row" data-action="setting-subtitle-size">
+            <div class="settings-label" data-i18n="settings.subSize">Subtitle size</div>
+            <div class="settings-value" id="setting-subtitle-size-value">Medium</div>
+            </button>
+            <button class="settings-row" data-action="setting-subtitle-font">
+            <div class="settings-label" data-i18n="settings.subFont">Subtitle font</div>
+            <div class="settings-value" id="setting-subtitle-font-value">Sans-serif</div>
+            </button>
+            <button class="settings-row" data-action="setting-subtitle-color">
+            <div class="settings-label" data-i18n="settings.subColor">Subtitle colour</div>
+            <div class="settings-value" id="setting-subtitle-color-value">White</div>
+            </button>
+            <button class="settings-row" data-action="setting-subtitle-weight">
+            <div class="settings-label" data-i18n="settings.subWeight">Subtitle weight</div>
+            <div class="settings-value" id="setting-subtitle-weight-value">Normal</div>
+            </button>
+            <button class="settings-row" data-action="setting-subtitle-position">
+            <div class="settings-label" data-i18n="settings.subPosition">Subtitle position</div>
+            <div class="settings-value" id="setting-subtitle-position-value">Bottom</div>
+            </button>
+            <button class="settings-row" data-action="setting-subtitle-bg">
+            <div class="settings-label" data-i18n="settings.subBg">Subtitle background</div>
+            <div class="settings-value" id="setting-subtitle-bg-value">None</div>
+            </button>
+            <button class="settings-row" data-action="setting-subtitle-outline">
+            <div class="settings-label" data-i18n="settings.subOutline">Subtitle outline</div>
+            <div class="settings-value" id="setting-subtitle-outline-value">Medium</div>
+            </button>
+            <button class="settings-row" data-action="setting-subtitle-shadow">
+            <div class="settings-label" data-i18n="settings.subShadow">Subtitle shadow</div>
+            <div class="settings-value" id="setting-subtitle-shadow-value">Soft</div>
+            </button>
+            <button class="settings-row" data-action="setting-subtitle-opacity">
+            <div class="settings-label" data-i18n="settings.subOpacity">Subtitle opacity</div>
+            <div class="settings-value" id="setting-subtitle-opacity-value">100%</div>
+            </button>
+            <button class="settings-row" data-action="setting-subtitle-looks">
+            <div class="settings-label" data-i18n="sub.preset.title">Subtitle looks</div>
+            <div class="settings-value" data-i18n="sub.preset.hint">Movie, Large and bold, Minimal…</div>
+            </button>
+        </div>
+
+        <button class="settings-section-toggle" data-toggle="grp-look" aria-expanded="false">
             <span class="settings-section-title" data-i18n="settings.secAppearance">Appearance</span>
             <span class="settings-section-chev" aria-hidden="true">▸</span>
         </button>
-        <div class="settings-group is-collapsed" id="grp-settings.secAppearance">
+        <div class="settings-group is-collapsed" id="grp-look">
+
             <button class="settings-row" data-action="setting-theme" data-focus>
-                <div class="settings-label" data-i18n="settings.theme">Theme</div>
-                <div class="settings-value" id="setting-theme-value"></div>
+            <div class="settings-label" data-i18n="settings.theme">Theme</div>
+            <div class="settings-value" id="setting-theme-value"></div>
             </button>
             <button class="settings-row" data-action="setting-accent">
-                <div class="settings-label" data-i18n="settings.accent">Accent colour</div>
-                <div class="settings-value" id="setting-accent-value"></div>
+            <div class="settings-label" data-i18n="settings.accent">Accent colour</div>
+            <div class="settings-value" id="setting-accent-value"></div>
             </button>
             <button class="settings-row" data-action="setting-background">
-                <div class="settings-label" data-i18n="settings.background">Background</div>
-                <div class="settings-value" id="setting-background-value"></div>
+            <div class="settings-label" data-i18n="settings.background">Background</div>
+            <div class="settings-value" id="setting-background-value"></div>
             </button>
             <button class="settings-row" data-action="setting-fanart">
-                <div class="settings-label" data-i18n="settings.fanart">Fanart behind folders</div>
-                <div class="settings-value" id="setting-fanart-value"></div>
+            <div class="settings-label" data-i18n="settings.fanart">Fanart behind folders</div>
+            <div class="settings-value" id="setting-fanart-value"></div>
             </button>
             <button class="settings-row" data-action="setting-text-size">
-                <div class="settings-label" data-i18n="settings.textSize">File list text size</div>
-                <div class="settings-value" id="setting-text-size-value"></div>
+            <div class="settings-label" data-i18n="settings.textSize">File list text size</div>
+            <div class="settings-value" id="setting-text-size-value"></div>
             </button>
-        </div>
-
-        <button class="settings-section-toggle" data-toggle="grp-settings.secGeneral" aria-expanded="false">
-            <span class="settings-section-title" data-i18n="settings.secGeneral">General</span>
-            <span class="settings-section-chev" aria-hidden="true">▸</span>
-        </button>
-        <div class="settings-group is-collapsed" id="grp-settings.secGeneral">
+            <div class="settings-subhead" data-i18n="settings.subLang">Language and clock</div>
             <button class="settings-row" data-action="setting-ui-lang">
-                <div class="settings-label" data-i18n="settings.uiLang">App language</div>
-                <div class="settings-value" id="setting-ui-lang-value"></div>
-            </button>
-            <button class="settings-row" data-action="setting-start-screen">
-                <div class="settings-label" data-i18n="settings.startScreen">Start screen</div>
-                <div class="settings-value" id="setting-start-screen-value">Home screen</div>
+            <div class="settings-label" data-i18n="settings.uiLang">App language</div>
+            <div class="settings-value" id="setting-ui-lang-value"></div>
             </button>
             <button class="settings-row" data-action="setting-clock-format">
-                <div class="settings-label" data-i18n="settings.clockFormat">Clock</div>
-                <div class="settings-value" id="setting-clock-format-value">24-hour</div>
-            </button>
-            <button class="settings-row" data-action="setting-recent">
-                <div class="settings-label" data-i18n="home.recent">Recently Played</div>
-                <div class="settings-value" id="setting-recent-value">On</div>
-            </button>
-            <button class="settings-row" data-action="setting-recent-clear">
-                <span class="settings-label" data-i18n="settings.recentClear">Clear Recently Played</span>
+            <div class="settings-label" data-i18n="settings.clockFormat">Clock</div>
+            <div class="settings-value" id="setting-clock-format-value">24-hour</div>
             </button>
         </div>
 
-        <button class="settings-section-toggle" data-toggle="grp-settings.secNetwork" aria-expanded="false">
-            <span class="settings-section-title" data-i18n="settings.secNetwork">Network</span>
+        <button class="settings-section-toggle" data-toggle="grp-net" aria-expanded="false">
+            <span class="settings-section-title" data-i18n="settings.secNetwork">Network and servers</span>
             <span class="settings-section-chev" aria-hidden="true">▸</span>
         </button>
-        <div class="settings-group is-collapsed" id="grp-settings.secNetwork">
+        <div class="settings-group is-collapsed" id="grp-net">
+
             <button class="settings-row" data-action="setting-network">
-                <div class="settings-label" data-i18n="settings.network">Network access</div>
-                <div class="settings-value" id="setting-network-value">Servers you set up</div>
+            <div class="settings-label" data-i18n="settings.network">Network access</div>
+            <div class="settings-value" id="setting-network-value">Servers you set up</div>
             </button>
-        </div>
+            <div class="settings-subhead" data-i18n="smb.section">SMB shares</div>
 
-        <button class="settings-section-toggle" data-toggle="grp-smb" aria-expanded="false">
-            <span class="settings-section-title" data-i18n="smb.section">SMB network share</span>
-            <span class="settings-section-chev" aria-hidden="true">▸</span>
-        </button>
-        <div class="settings-group is-collapsed" id="grp-smb">
             <button class="settings-row" id="smb-server"><div class="settings-label" data-i18n="smb.server">Server to edit</div><div class="settings-value" id="smb-server-val"></div></button>
             <label class="settings-row settings-row-input"><span class="settings-label" data-i18n="smb.host">Server (IP/host)</span><input id="smb-host"   type="text"     placeholder="192.168.1.10"></label>
             <label class="settings-row settings-row-input"><span class="settings-label" data-i18n="smb.port">Port</span><input id="smb-port"   type="text"     inputmode="numeric" placeholder="445"></label>
@@ -577,13 +549,8 @@
             <label class="settings-row settings-row-input"><span class="settings-label" data-i18n="smb.domain">Domain (optional)</span><input id="smb-domain" type="text"></label>
             <button id="smb-save" class="settings-row"><span class="settings-label" data-i18n="smb.save">Save SMB server</span></button>
             <button id="smb-remove" class="settings-row"><span class="settings-label" data-i18n="smb.removeServer">Remove this server</span></button>
-        </div>
+            <div class="settings-subhead" data-i18n="dav.section">WebDAV shares</div>
 
-        <button class="settings-section-toggle" data-toggle="grp-dav" aria-expanded="false">
-            <span class="settings-section-title" data-i18n="dav.section">WebDAV server</span>
-            <span class="settings-section-chev" aria-hidden="true">▸</span>
-        </button>
-        <div class="settings-group is-collapsed" id="grp-dav">
             <button class="settings-row" id="dav-server"><div class="settings-label" data-i18n="smb.server">Server to edit</div><div class="settings-value" id="dav-server-val"></div></button>
             <label class="settings-row settings-row-input"><span class="settings-label" data-i18n="dav.url">Address (URL)</span><input id="dav-url"  type="url"  placeholder="https://cloud.example.com/remote.php/dav/files/user/"></label>
             <label class="settings-row settings-row-input"><span class="settings-label" data-i18n="smb.user">Username</span><input id="dav-user" type="text"></label>
@@ -592,13 +559,8 @@
             <button class="settings-row" id="dav-insecure"><div class="settings-label" data-i18n="dav.insecure">Accept a self-signed certificate</div><div class="settings-value" id="dav-insecure-val">Off</div></button>
             <button id="dav-save" class="settings-row"><span class="settings-label" data-i18n="dav.save">Save WebDAV server</span></button>
             <button id="dav-remove" class="settings-row"><span class="settings-label" data-i18n="smb.removeServer">Remove this server</span></button>
-        </div>
+            <div class="settings-subhead" data-i18n="srv.section">Transcode server</div>
 
-        <button class="settings-section-toggle" data-toggle="grp-srv" aria-expanded="false">
-            <span class="settings-section-title" data-i18n="srv.section">Transcode server</span>
-            <span class="settings-section-chev" aria-hidden="true">▸</span>
-        </button>
-        <div class="settings-group is-collapsed" id="grp-srv">
             <div class="settings-row"><div class="settings-label" data-i18n="srv.status">Status</div><div class="settings-value" id="srv-status-val">Not paired</div></div>
             <button id="srv-find" class="settings-row"><span class="settings-label" data-i18n="srv.find">Find server on my network</span></button>
             <label class="settings-row settings-row-input"><span class="settings-label" data-i18n="srv.address">Server address</span><input id="srv-addr" type="text" placeholder="192.168.1.20"></label>
@@ -612,92 +574,92 @@
             <button id="srv-unpair" class="settings-row"><span class="settings-label" data-i18n="srv.unpair">Remove transcode server</span></button>
         </div>
 
-        <button class="settings-section-toggle" data-toggle="grp-cast" aria-expanded="false">
-            <span class="settings-section-title" data-i18n="cast.section">Cast from another device</span>
+        <button class="settings-section-toggle" data-toggle="grp-phone" aria-expanded="false">
+            <span class="settings-section-title" data-i18n="settings.secPhoneCast">Phone and casting</span>
             <span class="settings-section-chev" aria-hidden="true">▸</span>
         </button>
-        <div class="settings-group is-collapsed" id="grp-cast">
-        <div class="support-block">
-            <div class="support-qr" id="pair-qr"></div>
-            <div class="support-text">
-                <div class="support-headline" data-i18n="cast.headline">Cast a link to your TV</div>
-                <div class="cast-hint">
-                    <span data-i18n="cast.scan">Scan the QR code to pair.</span><br>
-                    <span data-i18n-fmt="cast.orGoTo">Or go to <span class="pair-emph" id="pair-url" data-slot="0">…</span> and enter code <span class="pair-emph" id="pair-code" data-slot="1">…</span>.</span>
-                </div>
-            </div>
-        </div>
-        <div class="cast-hint" data-i18n="cast.apps">Phone app for Android and iPhone: github.com/Megatro-nn/megatrontizentv-send-to</div>
-        <div class="cast-warn" data-i18n="cast.keepPrivate">Keep this code private. Anyone who has it can send links to your TV. Do not post it or share screenshots of it.</div>
-        <button class="settings-row" data-action="setting-new-code"><span class="settings-label" data-i18n="cast.newCode">Make a new code</span></button>
-        </div>
+        <div class="settings-group is-collapsed" id="grp-phone">
 
-        <button class="settings-section-toggle" data-toggle="grp-qr" aria-expanded="false">
-            <span class="settings-section-title" data-i18n="settings.secQrHub">Phone &amp; QR codes</span>
-            <span class="settings-section-chev" aria-hidden="true">▸</span>
-        </button>
-        <div class="settings-group is-collapsed" id="grp-qr">
+            <div class="settings-row settings-row-note">
+            <div class="settings-label" data-i18n="cast.headline">Cast a link to your TV</div>
+            <div class="cast-hint">
+            <span data-i18n-fmt="cast.orGoTo">Or go to <span class="pair-emph" id="pair-url" data-slot="0">…</span> and enter code <span class="pair-emph" id="pair-code" data-slot="1">…</span>.</span>
+            </div>
+            <div class="cast-hint" data-i18n="cast.qrInHub">The QR code for this page is in Phone &amp; QR codes.</div>
+            </div>
+            <div class="cast-hint" data-i18n="cast.apps">Phone app for Android and iPhone: github.com/Megatro-nn/megatrontizentv-send-to</div>
+            <div class="cast-warn" data-i18n="cast.keepPrivate">Keep this code private. Anyone who has it can send links to your TV. Do not post it or share screenshots of it.</div>
+            <button class="settings-row" data-action="setting-new-code"><span class="settings-label" data-i18n="cast.newCode">Make a new code</span></button>
+            <div class="settings-subhead" data-i18n="settings.subQr">QR codes</div>
+
             <div class="settings-qr-row" id="qr-row-pair">
-                <button class="settings-row" data-action="qr-toggle" data-qr="pair">
-                    <div class="settings-label" data-i18n="qr.pair">Pair with phone</div>
-                    <div class="settings-value" id="qr-pair-state"></div>
-                </button>
-                <div class="settings-qr-body hidden" id="qr-body-pair">
-                    <div class="settings-keyqr-code settings-keyqr-big" id="qr-code-pair"></div>
-                    <div class="settings-hint">
-                        <span data-i18n="qr.pairHint">Scan with the phone camera, or type this code in Megatron Send.</span>
-                        <div class="settings-qr-code-digits" id="qr-pair-code"></div>
-                    </div>
-                </div>
+            <button class="settings-row" data-action="qr-toggle" data-qr="pair">
+            <div class="settings-label" data-i18n="qr.pair">Pair with phone</div>
+            <div class="settings-value" id="qr-pair-state"></div>
+            </button>
+            <div class="settings-qr-body hidden" id="qr-body-pair">
+            <div class="settings-keyqr-code settings-keyqr-big" id="qr-code-pair"></div>
+            <div class="settings-hint">
+            <span data-i18n="qr.pairHint">Scan with the phone camera, or type this code in Megatron Send.</span>
+            <div class="settings-qr-code-digits" id="qr-pair-code"></div>
+            </div>
+            </div>
             </div>
             <div class="settings-qr-row" id="qr-row-subdl">
-                <button class="settings-row" data-action="qr-toggle" data-qr="subdl">
-                    <div class="settings-label" data-i18n="qr.subdlKey">SubDL key page</div>
-                    <div class="settings-value" data-i18n="qr.show">Show QR code</div>
-                </button>
-                <div class="settings-qr-body hidden" id="qr-body-subdl">
-                    <div class="settings-keyqr-code settings-keyqr-big" id="qr-code-subdl"></div>
-                    <div class="settings-hint"><span class="pair-emph" id="qr-url-subdl"></span></div>
-                </div>
+            <button class="settings-row" data-action="qr-toggle" data-qr="subdl">
+            <div class="settings-label" data-i18n="qr.subdlKey">SubDL key page</div>
+            <div class="settings-value" data-i18n="qr.show">Show QR code</div>
+            </button>
+            <div class="settings-qr-body hidden" id="qr-body-subdl">
+            <div class="settings-keyqr-code settings-keyqr-big" id="qr-code-subdl"></div>
+            <div class="settings-hint"><span class="pair-emph" id="qr-url-subdl"></span></div>
+            </div>
             </div>
             <div class="settings-qr-row" id="qr-row-subsource">
-                <button class="settings-row" data-action="qr-toggle" data-qr="subsource">
-                    <div class="settings-label" data-i18n="qr.subsourceKey">SubSource key page</div>
-                    <div class="settings-value" data-i18n="qr.show">Show QR code</div>
-                </button>
-                <div class="settings-qr-body hidden" id="qr-body-subsource">
-                    <div class="settings-keyqr-code settings-keyqr-big" id="qr-code-subsource"></div>
-                    <div class="settings-hint"><span class="pair-emph" id="qr-url-subsource"></span></div>
-                </div>
+            <button class="settings-row" data-action="qr-toggle" data-qr="subsource">
+            <div class="settings-label" data-i18n="qr.subsourceKey">SubSource key page</div>
+            <div class="settings-value" data-i18n="qr.show">Show QR code</div>
+            </button>
+            <div class="settings-qr-body hidden" id="qr-body-subsource">
+            <div class="settings-keyqr-code settings-keyqr-big" id="qr-code-subsource"></div>
+            <div class="settings-hint"><span class="pair-emph" id="qr-url-subsource"></span></div>
+            </div>
             </div>
             <div class="settings-qr-row" id="qr-row-project">
-                <button class="settings-row" data-action="qr-toggle" data-qr="project">
-                    <div class="settings-label" data-i18n="qr.project">Project page</div>
-                    <div class="settings-value" data-i18n="qr.show">Show QR code</div>
-                </button>
-                <div class="settings-qr-body hidden" id="qr-body-project">
-                    <div class="settings-keyqr-code settings-keyqr-big" id="qr-code-project"></div>
-                    <div class="settings-hint"><span class="pair-emph" id="qr-url-project"></span></div>
-                </div>
+            <button class="settings-row" data-action="qr-toggle" data-qr="project">
+            <div class="settings-label" data-i18n="qr.project">Project page</div>
+            <div class="settings-value" data-i18n="qr.show">Show QR code</div>
+            </button>
+            <div class="settings-qr-body hidden" id="qr-body-project">
+            <div class="settings-keyqr-code settings-keyqr-big" id="qr-code-project"></div>
+            <div class="settings-hint"><span class="pair-emph" id="qr-url-project"></span></div>
+            </div>
+            </div>
+            <div class="settings-qr-row" id="qr-row-kofi">
+            <button class="settings-row" data-action="qr-toggle" data-qr="kofi">
+            <div class="settings-label" data-i18n="qr.kofi">Support Megatron on Ko-fi</div>
+            <div class="settings-value" data-i18n="qr.show">Show QR code</div>
+            </button>
+            <div class="settings-qr-body hidden" id="qr-body-kofi">
+            <div class="settings-keyqr-code settings-keyqr-big" id="qr-code-kofi"></div>
+            <div class="settings-hint"><span class="pair-emph" id="qr-url-kofi"></span></div>
+            </div>
             </div>
         </div>
 
-        <button class="settings-section-toggle" data-toggle="grp-backup" aria-expanded="false">
-            <span class="settings-section-title" data-i18n="backup.section">Backup</span>
+        <button class="settings-section-toggle" data-toggle="grp-logs" aria-expanded="false">
+            <span class="settings-section-title" data-i18n="settings.secBackupLogs">Backup and logs</span>
             <span class="settings-section-chev" aria-hidden="true">▸</span>
         </button>
-        <div class="settings-group is-collapsed" id="grp-backup">
+        <div class="settings-group is-collapsed" id="grp-logs">
+            <div class="settings-subhead" data-i18n="backup.section">Backup</div>
+
             <button class="settings-row" id="backup-pass"><div class="settings-label" data-i18n="backup.passwords">Include SMB and WebDAV passwords (saved as plain text)</div><div class="settings-value" id="backup-pass-val">Off</div></button>
             <button class="settings-row" id="backup-history"><div class="settings-label" data-i18n="backup.history">Include history and resume positions</div><div class="settings-value" id="backup-history-val">On</div></button>
             <button id="backup-save" class="settings-row"><span class="settings-label" data-i18n="backup.save">Save backup to USB or an SMB share</span></button>
             <button id="backup-restore" class="settings-row"><span class="settings-label" data-i18n="backup.restore">Restore backup from USB or an SMB share</span></button>
-        </div>
+            <div class="settings-subhead" data-i18n="dbg.section">Debug logging</div>
 
-        <button class="settings-section-toggle" data-toggle="grp-dbg" aria-expanded="false">
-            <span class="settings-section-title" data-i18n="dbg.section">Debug logging</span>
-            <span class="settings-section-chev" aria-hidden="true">▸</span>
-        </button>
-        <div class="settings-group is-collapsed" id="grp-dbg">
             <button class="settings-row" id="dbg-enabled"><div class="settings-label" data-i18n="dbg.enabled">Send debug logs</div><div class="settings-value" id="dbg-enabled-val">Off</div></button>
             <label class="settings-row settings-row-input"><span class="settings-label" data-i18n="dbg.host">Listener IP</span><input id="dbg-host" type="text" placeholder="192.168.1.50"></label>
             <label class="settings-row settings-row-input"><span class="settings-label" data-i18n="dbg.port">Listener port</span><input id="dbg-port" type="text" placeholder="9999"></label>
@@ -710,26 +672,21 @@
             <span class="settings-section-chev" aria-hidden="true">▸</span>
         </button>
         <div class="settings-group is-collapsed" id="grp-about">
-        <div class="support-block">
-            <div class="support-qr" id="about-qr"></div>
-            <div class="support-text">
-                <div class="support-headline" data-i18n="about.headline">Megatron on GitHub</div>
-                <div class="cast-hint">
-                    <span data-i18n="about.scan">Scan the QR code for the project page, updates and help.</span><br>
-                    <span class="pair-emph" id="about-url"></span>
-                </div>
+
+            <div class="settings-row">
+            <div class="settings-label" data-i18n="about.version">Version</div>
+            <div class="settings-value" id="about-version">—</div>
             </div>
-        </div>
+            <div class="settings-row">
+            <div class="settings-label" data-i18n="about.headline">Megatron on GitHub</div>
+            <div class="settings-value" id="about-url"></div>
+            </div>
 
-        </div>
+            <div class="settings-subhead" data-i18n="settings.tvInfo">TV information</div>
 
-        <button class="settings-section-toggle" data-toggle="grp-tvinfo" aria-expanded="false">
-            <span class="settings-section-title" data-i18n="settings.tvInfo">TV Information</span>
-            <span class="settings-section-chev" aria-hidden="true">▸</span>
-        </button>
-        <div class="settings-group is-collapsed" id="grp-tvinfo">
             <div class="tvinfo" id="tvinfo" data-i18n="common.loading">Loading…</div>
         </div>
+
     </div>
 </section>
 

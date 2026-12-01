@@ -72,7 +72,6 @@
   "settings.subBg": "Pozadí titulků",
   "cast.section": "Odeslat z jiného zařízení",
   "cast.headline": "Pošlete odkaz do TV",
-  "cast.scan": "Pro spárování naskenujte QR kód.",
   "cast.orGoTo": "Nebo přejděte na {0} a zadejte kód {1}.",
   "smb.section": "Síťové sdílení SMB",
   "smb.host": "Server (IP/hostitel)",
