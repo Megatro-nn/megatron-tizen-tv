@@ -714,7 +714,7 @@
     /* config.xml owns the real version; this is only the fallback for the
      * moment before the TV hands it over (or if it never does).  A test keeps
      * the two in step. */
-    var APP_VERSION = '1.0.6';
+    var APP_VERSION = '1.0.8';
     /* About carries no QR code any more: every code lives in one place,
      * Settings > Phone & QR codes (1.0.6 test 6).  About shows the version
      * and the project address as plain text. */
@@ -3475,7 +3475,7 @@
      * language and name escapes).  note: one line under the list saying why
      * a site is missing.  subTitle: the film the search is about, shown once
      * instead of on every row (1.0.6). */
-    function openPicker(title, options, currentValue, onPick, keepOpen, headerOptions, note, subTitle) {
+    function openPicker(title, options, currentValue, onPick, keepOpen, headerOptions, note, subTitle, alert) {
         pickerRun++;
         var had = document.querySelector('.focused');
         if (had && !had.closest('#picker')) pickerReturnTo = had;
@@ -3500,6 +3500,9 @@
             noteEl.textContent = note || '';
             noteEl.classList.toggle('hidden', !note);
         }
+        /* A warning about the list itself sits above the rows and stays
+         * there while they scroll (1.0.8). */
+        setPickerAlert(alert);
         document.getElementById('picker').classList.remove('hidden');
         UI.refreshFocusables();
         /* The best match is still where the cursor starts; the header rows
@@ -3548,7 +3551,19 @@
         });
         return li;
     }
+    /* The warning strip in the picker: {title, body} or nothing (1.0.8). */
+    function setPickerAlert(alert) {
+        var el = document.getElementById('picker-alert');
+        if (!el) return;
+        var titleEl = document.getElementById('picker-alert-title');
+        var textEl  = document.getElementById('picker-alert-text');
+        var on = !!(alert && alert.body);
+        if (titleEl) titleEl.textContent = on ? (alert.title || '') : '';
+        if (textEl)  textEl.textContent  = on ? alert.body : '';
+        el.classList.toggle('hidden', !on);
+    }
     function closePicker() {
+        setPickerAlert(null);
         document.getElementById('picker').classList.add('hidden');
         document.getElementById('picker').classList.remove('side');
         var head = document.getElementById('picker-head');
@@ -4834,6 +4849,13 @@
         return out.join(' · ');
     }
 
+    /* The pack warning in words, or null when the list is normal (1.0.8). */
+    function subAlert(notes, q) {
+        var a = (typeof SubSearch !== 'undefined' && SubSearch.alertFor) ? SubSearch.alertFor(notes, q) : null;
+        if (!a) return null;
+        return { title: I18n.t(a.titleKey), body: I18n.t(a.bodyKey, a.label) };
+    }
+
     function findSubtitlesOnline() {
         var keys = subKeys();
         var lang = subLanguage();
@@ -4946,6 +4968,7 @@
             st.textContent = I18n.t(state === 'failed' ? 'subs.failedShort' : 'subs.downloading');
             li.appendChild(st);
         }
+        var alert = subAlert(notes, q);
         openPicker(I18n.t('subs.pick'), opts, null, function (code) {
             if (picking) return;                 // one at a time
             // Deferred: openPicker closes the list right after this
@@ -4962,11 +4985,17 @@
                 /* Only close the list this download was started from: the
                  * user may have opened another since. */
                 if (ok) { if (pickerRun === run) closePicker(); return; }
-                if (err && err.message === 'noepisode')
-                    UI.toast(I18n.t('subs.packNoEpisode', SubSearch.episodeLabel(q)));
+                if (err && err.message === 'noepisode') {
+                    /* The strip, not just a toast: the reason stays on screen
+                     * while the other rows are tried (1.0.8). */
+                    setPickerAlert(subAlert(['pack:noepisode'], q));
+                    var noteEl = document.getElementById('picker-note');
+                    if (noteEl) { noteEl.textContent = ''; noteEl.classList.add('hidden'); }
+                }
                 markRows(li, 'failed');
             });
-        }, function () { return picking; }, head, subNoteText(notes, q), SubSearch.titleLine(q));
+        }, function () { return picking; }, head, alert ? '' : subNoteText(notes, q),
+           SubSearch.titleLine(q), alert);
         run = pickerRun;
         document.getElementById('picker').classList.add('side');
     }

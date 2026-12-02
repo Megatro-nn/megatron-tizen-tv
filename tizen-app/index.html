@@ -695,6 +695,15 @@
     <h2 id="picker-title" data-i18n="picker.default">Pick a value</h2>
     <div id="picker-sub" class="picker-sub hidden"></div>
     <ul id="picker-head" class="picker-head"></ul>
+    <!-- A pack that has no file for the playing episode says so here, above
+         the rows, where it cannot scroll away (1.0.8). -->
+    <div class="picker-alert hidden" id="picker-alert">
+        <div class="picker-alert-icon" aria-hidden="true">!</div>
+        <div class="picker-alert-body">
+            <div class="picker-alert-title" id="picker-alert-title"></div>
+            <div class="picker-alert-text" id="picker-alert-text"></div>
+        </div>
+    </div>
     <ul id="picker-options"></ul>
     <div id="picker-note" class="picker-note hidden"></div>
     <div class="picker-custom hidden" id="picker-custom-row">

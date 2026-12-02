@@ -776,9 +776,18 @@ var SubSearch = (function () {
             });
     }
 
+    /* The pack warning as data, so the screen owns the words (1.0.8). A pack
+     * that names episodes but none of them the playing one is the one case
+     * that must never pass silently. */
+    function alertFor(notes, q) {
+        if (!notes || notes.indexOf('pack:noepisode') < 0) return null;
+        return { titleKey: 'subs.nothingApplied', bodyKey: 'subs.packNoEpisodeHint', label: episodeLabel(q) };
+    }
+
     return {
         parse: parse, tokens: tokens, similarity: similarity, stripTags: stripTags, dropGroup: dropGroup,
         episodeOf: episodeOf, otherEpisode: otherEpisode, sameEpisode: sameEpisode, episodeLabel: episodeLabel,
+        alertFor: alertFor,
         subdlLang: subdlLang, ssLang: ssLang,
         subdlUrl: subdlUrl, mapSubdl: mapSubdl, titleQueries: titleQueries,
         subdlSearch: subdlSearch,

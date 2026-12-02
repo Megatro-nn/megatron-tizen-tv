@@ -651,6 +651,8 @@
   "subs.pullNone": "Nothing from your phone yet",
   "subs.pullFailed": "Could not reach the mailbox",
   "subs.packNoEpisode": "This pack has no file for {0}",
+  "subs.packNoEpisodeHint": "This pack has no file for {0}. Pick another result, or change the name.",
+  "subs.nothingApplied": "Nothing was applied",
   "subs.noteNoEpisode": "The file name does not say which episode, so other episodes may be in the list",
   "subs.pullTitle": "Keys found on your phone",
   "subs.pullSave": "Save these keys",
