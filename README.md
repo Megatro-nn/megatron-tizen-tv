@@ -86,7 +86,7 @@ Limits: SMB, WebDAV and DLNA servers do not report a modified date, so the Date 
    sdb install megatron.wgt
    ```
 
-The release `.wgt` is signed with a generic CI certificate and will not match your TV's DUID until it is re-signed.
+The release `.wgt` is unsigned. Apps2Samsung signs it for your TV as it installs it; Tizen Studio's `sdb install` does not, so sign it there first.
 
 Requires a Samsung Tizen TV (2017 or later; SMB, DLNA and WebDAV need Tizen 4.0+, 2018 and later). Developed with a 2024 Crystal UHD DU7000 as the test TV.
 
@@ -110,34 +110,20 @@ Most docs come from Tessel and still say "Tessel"; the instructions apply to Meg
 - [Reading the app's log](docs/DEBUG-LOG.md)
 - [Why a web app and not native](docs/WHY-WEB-APP.md)
 
-## To-do
-
-The next things to build, in the order they came up. These three go out as version 1.0.2.
-
-- [ ] **Skip does not mark the episode watched.** Pressing skip near the end leaves the episode at "almost done" instead of a tick, so it never counts as watched. It should count as watched once you skip past the end, the same as letting it finish.
-- [ ] **USB storage info.** When a USB drive is opened, show used space, free space and the percentage, like Samsung's own storage screen.
-- [ ] **Episode number in the player.** Show where the episode sits in the season ("5/8") next to the file name in the player's top bar, like Samsung's player.
-
-Ideas for later are in the Roadmap below.
-
 ## Roadmap
 
 Ideas for later. None of these are promised, and the order can change.
 
 **On the TV**
 - A "Continue watching" row on the home screen.
-- Auto next episode with a countdown.
-- Subtitle search on the TV when a video has none.
 - Audio language memory per show.
 - A PIN lock for chosen folders.
 - A fully mirrored right-to-left layout for Arabic.
 - Movie and show poster covers from the web (optional).
-- Video thumbnails.
 
 **Send to Megatron (phone)**
-Done already: the [Megatron Send apps](https://github.com/Megatro-nn/megatrontizentv-send-to) for Android and iPhone, and a link queue and "Recently sent" list on the send page.
-
-Still ideas:
+Ideas:
+- **Sending the subtitle keys over a private path.** Today the phone page and both phone apps post the SubDL and SubSource keys to a public relay (ntfy.sh) as plain text, and the pairing code is the only thing protecting them: anyone who knows it can read the topic for twelve hours, and can post to it. The fix is to encrypt what the phone sends, so the relay carries nothing readable, or to move the transfer onto the local network. Until then, typing the keys on the TV is the only path that does not put them on the relay.
 - Settings backup and restore as one file from the phone page.
 - An iOS Shortcut for the Share menu.
 - A simpler way to share the TV app's debug log (today: Settings, Debug logging, save it to USB or an SMB share). The phone apps already have Share log and Copy log buttons.

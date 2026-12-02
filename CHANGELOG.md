@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.8
+
+- A season pack that has no file for the episode you are watching now says so in a red strip pinned above the results: "Nothing was applied", and the reason in plain words. The strip sits outside the scrolling list, so it cannot be missed or scrolled away, and the results stay listed and usable under it.
+- Picking the pack anyway shows the same strip instead of only a passing message.
+- Version 1.0.8 in About and in Settings, TV information.
+
+## 1.0.7
+
+- The episode is checked on every result before it is shown, not only on results that arrive as a pack listing. A result that names a different episode is dropped.
+- For an episode search, naming the same episode now counts in the comparison, so the right episode ranks first.
+- A file name that names the episode without a season ("E05", "Episode 5", "Season 1 Episode 5") is searched as an episode instead of as a film, which is what made a whole season come back.
+- A name that says it is an episode but not which one says so in the list instead of pretending to be sure.
+- A season pack with no file for the episode no longer loads a neighbouring episode silently: it says "This pack has no file for S01E01" and opens the list.
+
 ## 1.0.6
 
 - The subtitle list is a panel down the right side now, and the film keeps playing on the left instead of being covered.
