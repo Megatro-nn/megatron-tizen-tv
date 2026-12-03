@@ -25,7 +25,7 @@ nothing to clone or build.
 ```bash
 docker run -d --name megatron-transcode --restart unless-stopped \
   -p 8200:8200 -v "$PWD/megatron-data:/data" --device /dev/dri \
-  ghcr.io/patrickst1991/tessel-transcode:latest
+  ghcr.io/megatro-nn/megatron-transcode:latest
 ```
 
 **Or with Compose** (grab `docker-compose.yml` from this folder):

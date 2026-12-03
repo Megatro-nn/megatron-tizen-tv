@@ -3,7 +3,7 @@
 services:
   megatron-transcode:
     # Pulls the prebuilt multi-arch image — no cloning or building needed.
-    image: ghcr.io/patrickst1991/tessel-transcode:latest
+    image: ghcr.io/megatro-nn/megatron-transcode:latest
     # Developers building from source instead: comment the line above and
     # uncomment the next one (run from this directory).
     # build: .
