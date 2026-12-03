@@ -3,9 +3,9 @@
 Every debug line the app writes goes to the browser console, tagged `[vlctv]`,
 and needs nothing switched on first. To see it live:
 
-1. In Apps2Samsung, open **Installed apps → Tessel → Debug**. This starts the
+1. In Apps2Samsung, open **Installed apps → Megatron → Debug**. This starts the
    app in debug mode and opens `chrome://inspect` for you.
-2. Click **inspect** on the Tessel entry. A DevTools window opens; type `vlctv`
+2. Click **inspect** on the Megatron entry. A DevTools window opens; type `vlctv`
    in the console's filter box to hide the TV's own noise.
 3. Reproduce the problem. Warnings and errors show in red, and the Errors
    filter picks them out.
@@ -23,6 +23,6 @@ logging** POSTs the same lines to an HTTP listener on your PC. It ships off.
 
 To save a log for later instead, plug in a USB stick and use **Settings → Debug
 logging → Save debug log to USB**. It writes the last 2000 lines of this session
-to `tessel-log-<date>-<time>.txt` at the top of the stick, with the app version
+to `megatron-log-<date>-<time>.txt` at the top of the stick, with the app version
 and TV model at the head, so a problem can be reported after the fact with no
 listener running.

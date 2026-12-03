@@ -2,7 +2,7 @@
 
 **A media player for Samsung Tizen TVs with Explorer-style folder views.** Play videos, music and photos from a USB drive, SMB shares, DLNA servers, WebDAV and network streams, with hardware-accelerated playback through Samsung's AVPlay.
 
-Megatron is a fork of [Tessel](https://github.com/PatrickSt1991/tessel-tizen-tv) by Patrick (MIT licensed). It keeps everything Tessel does and adds a nicer way to browse a big USB drive.
+Megatron started from an MIT-licensed Samsung Tizen TV player by [Patrick](https://github.com/PatrickSt1991) and adds a nicer way to browse a big USB drive.
 
 <p align="center">
   <img src="docs/screenshots/home-aurora.jpg" width="49%" alt="Home screen with the Aurora background">
@@ -57,12 +57,12 @@ Megatron is a fork of [Tessel](https://github.com/PatrickSt1991/tessel-tizen-tv)
 
 **More**
 - Network access setting: Everything, only servers you set up, or nothing.
-- Arabic translation of all Megatron screens, alongside Tessel's other languages.
-- Installs next to Tessel with its own app ID, name and icon.
+- Arabic translation of all Megatron screens, alongside the other 29 languages.
+- Its own app ID, name and icon, so it installs beside the app it started from.
 
 Limits: SMB, WebDAV and DLNA servers do not report a modified date, so the Date column is empty there and sorting by date falls back to name. Video thumbnails are planned for later.
 
-## Everything from Tessel (still included)
+## Everything from the original player (still included)
 
 - **Plays almost anything the TV can decode** — H.264 / HEVC / VP9, AAC / MP3 / AC3 / EAC3, HLS / DASH / RTSP / RTMP
 - **USB, internal storage and SMB shares**, **DLNA media servers**, **WebDAV servers**, all in one Servers tile
@@ -71,7 +71,7 @@ Limits: SMB, WebDAV and DLNA servers do not report a modified date, so the Date 
 - **Cast a URL from your phone** by scanning a QR code
 - **Subtitles** — SRT / VTT / ASS / SAMI / MicroDVD sidecars and embedded MP4 / MKV tracks, with adjustable size, font, colour, weight, position and background
 - **Resume or start over**, watched marks, and recent history
-- **Transcode server** for files the TV can't decode (DivX, DTS, TrueHD) — see [transcode-server](transcode-server/). This part is inherited from Tessel and has not been re-tested under Megatron's new app ID.
+- **Transcode server** for files the TV can't decode (DivX, DTS, TrueHD) — see [transcode-server](transcode-server/). This part is inherited from the original player and has not been re-tested under Megatron's app ID.
 - **INFO key** shows codec, picture size, bitrate, HDR type and tracks
 
 ## Install
@@ -100,7 +100,7 @@ Needs Node.js and a Bash shell (Git Bash on Windows). Releases are published by 
 
 ## Docs
 
-Most docs come from Tessel and still say "Tessel"; the instructions apply to Megatron too.
+Some docs were written for the original player; the instructions apply to Megatron too.
 
 - [Playback notes](docs/PLAYBACK-NOTES.md) — files the TV can't decode, 5.1 that comes out as stereo
 - [Transcode server](transcode-server/README.md)
@@ -145,10 +145,10 @@ If Megatron is useful to you, you can support its development on Ko-fi: **[ko-fi
 
 ## Credits and license
 
-Megatron is a fork of **[Tessel](https://github.com/PatrickSt1991/tessel-tizen-tv)** by Patrick ([@PatrickSt1991](https://github.com/PatrickSt1991)), the Samsung Tizen TV player that was called VLC TV before version 1.7.0. The player core, the SMB, DLNA and WebDAV browsing, the transcode server, the viewers and most of the documentation come from Tessel. Thank you to Patrick for building it and sharing it under the MIT license.
+Megatron started from an MIT-licensed Samsung Tizen TV player by Patrick ([@PatrickSt1991](https://github.com/PatrickSt1991)), known as VLC TV before version 1.7.0. The player core, the SMB, DLNA and WebDAV browsing, the transcode server, the viewers and most of the documentation come from that project. Thank you to Patrick for building it and sharing it under the MIT license.
 
 Megatron is written by [Megatro-nn](https://github.com/Megatro-nn).
 
-Built on Samsung's AVPlay API. This is an independent project, not affiliated with or endorsed by Samsung, VideoLAN or the Tessel author. Samsung and Tizen are trademarks of their owners.
+Built on Samsung's AVPlay API. This is an independent project, not affiliated with or endorsed by Samsung, VideoLAN or the author of the player Megatron started from. Samsung and Tizen are trademarks of their owners.
 
-MIT licensed. See [LICENSE](LICENSE): it keeps Tessel's original copyright notice ("Copyright (c) 2026 Patrick") together with the Megatron changes, as the MIT license requires.
+MIT licensed. See [LICENSE](LICENSE): it keeps the original copyright notice ("Copyright (c) 2026 Patrick") together with the Megatron changes, as the MIT license requires.
