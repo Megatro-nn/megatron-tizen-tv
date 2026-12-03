@@ -49,12 +49,13 @@ jobs:
       - name: Cache the ffmpeg and x264 build
         uses: actions/cache@v4
         with:
-          path: transcode-android/.ffmpeg-build
+          path: .ffmpeg-build
           key: ffmpeg-${{ runner.os }}-7.1.1-${{ hashFiles('transcode-android/scripts/build-ffmpeg.sh') }}
 
       - name: Build ffmpeg and ffprobe for Android arm64
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORK: ${{ github.workspace }}/.ffmpeg-build
         run: |
           chmod +x transcode-android/scripts/build-ffmpeg.sh
           transcode-android/scripts/build-ffmpeg.sh "$NDK" transcode-android/app/src/main/jniLibs/arm64-v8a
@@ -65,12 +66,23 @@ jobs:
           transcode-android/scripts/build-server.sh "$NDK" transcode-android/app/src/main/jniLibs/arm64-v8a
 
       # The app carries GPL ffmpeg and x264, so the licence text and where the
-      # source is go inside it.
+      # source is go inside it. The text comes from the sources that were just
+      # built, not from a download, because gnu.org is not reliably reachable
+      # from a runner (it timed out once already).
       - name: Licence text into the app
+        env:
+          WORK: ${{ github.workspace }}/.ffmpeg-build
         run: |
-          mkdir -p transcode-android/app/src/main/assets/licenses
-          curl -fsSL --retry 3 -o transcode-android/app/src/main/assets/licenses/GPL-2.0.txt \
-            https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
+          DEST=transcode-android/app/src/main/assets/licenses
+          mkdir -p "$DEST"
+          if [ -f "$WORK/ffmpeg/COPYING.GPLv2" ]; then
+            cp "$WORK/ffmpeg/COPYING.GPLv2" "$DEST/GPL-2.0.txt"
+          else
+            curl -fsSL --retry 3 --max-time 60 -o "$DEST/GPL-2.0.txt" \
+              https://raw.githubusercontent.com/spdx/license-list-data/main/text/GPL-2.0.txt
+          fi
+          [ -s "$DEST/GPL-2.0.txt" ] || { echo "no licence text"; exit 1; }
+          if [ -f "$WORK/x264/COPYING" ]; then cp "$WORK/x264/COPYING" "$DEST/x264-COPYING.txt"; fi
           printf '%s\n' \
             'This app contains FFmpeg (https://ffmpeg.org) and x264' \
             '(https://www.videolan.org/developers/x264.html), both under the GNU' \
@@ -80,7 +92,8 @@ jobs:
             'The source of the server inside this app, and the scripts that build it, are at' \
             'https://github.com/Megatro-nn/megatron-tizen-tv (transcode-server/ and' \
             'transcode-android/).' \
-            > transcode-android/app/src/main/assets/licenses/NOTICE.txt
+            > "$DEST/NOTICE.txt"
+          ls -l "$DEST"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
