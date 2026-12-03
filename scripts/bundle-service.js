@@ -37,7 +37,7 @@ function resolveFile(id) {
 })(ENTRY);
 
 var out = [];
-out.push('/* Tessel service, bundled by scripts/bundle-service.js from tizen-app/service/. Do not edit. */');
+out.push('/* Megatron service, bundled by scripts/bundle-service.js from tizen-app/service/. Do not edit. */');
 out.push('(function (nodeRequire, hostModule) {');
 out.push('\'use strict\';');
 out.push('var defs = {}, cache = {};');

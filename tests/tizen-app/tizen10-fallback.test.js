@@ -194,7 +194,7 @@ test('scripts/bundle-service.js produces a clean single-file bundle for service/
     var content = fs.readFileSync(outPath, 'utf8');
     fs.unlinkSync(outPath);
 
-    assert.ok(content.includes('Tessel service, bundled by scripts/bundle-service.js'), 'bundle banner present');
+    assert.ok(content.includes('Megatron service, bundled by scripts/bundle-service.js'), 'bundle banner present');
     assert.ok(content.includes('0.0.0.0'), 'service binds to 0.0.0.0');
     assert.ok(content.includes('Access-Control-Allow-Private-Network'), 'CORS private network header present');
 

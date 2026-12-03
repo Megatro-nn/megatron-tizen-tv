@@ -41,8 +41,8 @@ function fullTv() {
 
 test('a backup leaves SMB passwords out unless asked, and never carries the pairing code', function () {
     var b = Backup.build(fullTv(), { appVersion: '1.14.1', now: new Date('2026-10-01T12:00:00Z') });
-    assert.strictEqual(b.format, 'tessel-backup');
-    assert.strictEqual(b.tesselVersion, '1.14.1');
+    assert.strictEqual(b.format, 'megatron-backup');
+    assert.strictEqual(b.megatronVersion, '1.14.1');
     assert.strictEqual(b.exportedAt, '2026-10-01T12:00:00.000Z');
     assert.strictEqual(b.passwords, false);
     assert.strictEqual(b.data.smb.pass, undefined);
@@ -99,18 +99,20 @@ test('a restore without passwords keeps the ones this TV already has for the sam
     assert.deepStrictEqual(tv.json('vlctv_recent_v1'), [{ uri: 'mine' }]);
 });
 
-test('parse refuses files that are not a backup, or come from a newer Tessel', function () {
+test('parse refuses files that are not a backup, or come from a newer Megatron', function () {
     function code(text) { try { Backup.parse(text); return 'ok'; } catch (e) { return e.code; } }
     assert.strictEqual(code('not json'), 'notBackup');
     assert.strictEqual(code('{"format":"something-else","version":1,"data":{}}'), 'notBackup');
-    assert.strictEqual(code('{"format":"tessel-backup","version":1}'), 'notBackup');
-    assert.strictEqual(code('{"format":"tessel-backup","version":99,"data":{}}'), 'newer');
+    assert.strictEqual(code('{"format":"megatron-backup","version":1}'), 'notBackup');
+    assert.strictEqual(code('{"format":"megatron-backup","version":99,"data":{}}'), 'newer');
     // Saved again by a Windows editor, byte-order mark and all.
-    assert.strictEqual(code('﻿{"format":"tessel-backup","version":1,"data":{}}'), 'ok');
+    assert.strictEqual(code('﻿{"format":"megatron-backup","version":1,"data":{}}'), 'ok');
+    // A backup made before the rename still restores.
+    assert.strictEqual(code('{"format":"tessel-backup","version":1,"data":{}}'), 'ok');
 });
 
 test('a debug log export is named after the moment it was made (issue #126)', function () {
-    assert.strictEqual(Backup.logFileName(new Date(2026, 9, 2, 8, 7)), 'tessel-log-20261002-0807.txt');
+    assert.strictEqual(Backup.logFileName(new Date(2026, 9, 2, 8, 7)), 'megatron-log-20261002-0807.txt');
 });
 
 /* ── writing to the stick (issue #126: files vanished with the stick) ── */

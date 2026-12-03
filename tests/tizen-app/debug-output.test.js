@@ -104,10 +104,10 @@ test('the log is kept in memory for saving to USB, oldest line first (issue #126
     var d = loadDebug();
     d.Debug.info('first');
     d.Debug.player('second');
-    var text = d.Debug.exportText({ Tessel: '1.18.0', TV: 'UE55', 'User-Agent': '' });
+    var text = d.Debug.exportText({ Megatron: '1.18.0', TV: 'UE55', 'User-Agent': '' });
     var lines = text.split('\n');
-    assert.strictEqual(lines[0], 'Tessel debug log');
-    assert.ok(/^Tessel: 1\.18\.0$/m.test(text), 'the header names the build');
+    assert.strictEqual(lines[0], 'Megatron debug log');
+    assert.ok(/^Megatron: 1\.18\.0$/m.test(text), 'the header names the build');
     assert.ok(/^TV: UE55$/m.test(text), 'the header names the TV');
     assert.ok(!/User-Agent/.test(text), 'an empty header field is left out');
     var boot = text.indexOf('[BOOT]'), first = text.indexOf('[INFO] first'), second = text.indexOf('[PLAYER] second');

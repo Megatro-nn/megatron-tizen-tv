@@ -724,13 +724,21 @@ var SubSearch = (function () {
 
     /* The file itself.  cb(err, { text, name, ext }) — text is already
      * decoded and has plain \n line ends, ready to be saved as UTF-8. */
+    /* The same lines the app writes, so one log shows the whole path:
+     * the query, the site, the file asked for, the answer, the error. */
+    function note(msg) {
+        try { if (typeof Debug !== 'undefined' && Debug.info) Debug.info('[SUB] ' + msg); }
+        catch (e) {}
+    }
     function download(c, opts, cb) {
         var q = parse((opts && opts.name) || '');
+        note('download from ' + c.provider + ': ' + c.url);
         http.get(c.url, { binary: true, headers: c.provider === 'subsource'
                 ? { 'X-API-Key': (opts && opts.subsourceKey) || '' } : {} },
             function (err, res) {
-                if (err) { cb(err); return; }
+                if (err) { note('download failed: ' + (err.message || err)); cb(err); return; }
                 var bytes = res.bytes;
+                note('download answered ' + ((bytes && bytes.length) || 0) + ' bytes');
                 if (!bytes || !bytes.length) { cb(new Error('empty answer')); return; }
                 var name = c.name, ext = c.ext || 'srt';
                 if (c.pack || (bytes[0] === 0x50 && bytes[1] === 0x4b)) {

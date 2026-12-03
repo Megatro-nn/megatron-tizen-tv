@@ -110,3 +110,108 @@ test('a TV that refuses the persistent root falls back to the temporary one', fu
         done();
     });
 });
+
+/* ── a second subtitle for the same film (1.0.3) ────────────────────────
+ * What a report from a TV showed: the first download for a film worked,
+ * every later one for the same film said "Failed".  The file the first
+ * download left behind is the film's subtitle, so the player has it open;
+ * a delete of a file in use is refused, and the create after it then finds
+ * the name taken.  These fakes behave the way the set did: deleting a
+ * locked file throws, and creating a name that exists throws. */
+function fakeTizenWithLock() {
+    var files = {}, locked = {};
+    function fileObj(path, name) {
+        return {
+            name: name,
+            fullPath: path,
+            toURI: function () { return 'file://' + path; },
+            openStream: function (mode, ok) {
+                var buf = '';
+                ok({ write: function (t) { buf += t; }, close: function () { files[path] = buf; } },
+                   function () {}, 'UTF-8');
+            }
+        };
+    }
+    function dirObj(path) {
+        return {
+            fullPath: path,
+            fileExists: function (n) { return (path + '/' + n) in files; },
+            deleteFile: function (p) {
+                if (locked[p]) throw new Error('EBUSY: the file is in use');
+                delete files[p];
+            },
+            createFile: function (n) {
+                if ((path + '/' + n) in files) throw new Error('EEXIST: ' + n);
+                return fileObj(path + '/' + n, n);
+            },
+            resolve: function (n) {
+                if (n === 'megatron-subs') return dirObj(path + '/megatron-subs');
+                throw new Error('not found: ' + n);
+            },
+            createDirectory: function (n) { return dirObj(path + '/' + n); }
+        };
+    }
+    var roots = { 'wgt-private': '/opt/usr/apps/pkg/data', 'wgt-private-tmp': '/opt/usr/apps/pkg/tmp' };
+    return {
+        _files: files,
+        lock: function (p) { locked[p] = 1; },
+        filesystem: {
+            /* A root name, or the full path of a file — the app resolves
+             * both (sub-store clear(), and the delete of a replaced file). */
+            resolve: function (rootName, ok, fail, mode) {
+                if (rootName.charAt(0) === '/') {
+                    if (rootName in files) {
+                        var cut = rootName.lastIndexOf('/');
+                        var f = fileObj(rootName, rootName.slice(cut + 1));
+                        f.parent = dirObj(rootName.slice(0, cut));
+                        ok(f);
+                        return;
+                    }
+                    fail(new Error('not found: ' + rootName));
+                    return;
+                }
+                if (!(rootName in roots)) { fail(new Error('no root ' + rootName)); return; }
+                ok(dirObj(roots[rootName]));
+            }
+        }
+    };
+}
+
+test('a second subtitle for the same film saves even while the first is open in the player', function (t, done) {
+    global.localStorage = fakeLocalStorage();
+    var fake = fakeTizenWithLock();
+    global.tizen = fake;
+    var uri = 'file:///opt/media/USBDriveA1/Films/Shinobi.2005.mkv';
+    SubStore.save(uri, 'first', { name: 'Shinobi.ar.srt', lang: 'ar', provider: 'subdl' }, function (e1, first) {
+        assert.ifError(e1);
+        fake.lock(first.fullPath);          // the player applied it; the set holds it open
+        SubStore.save(uri, 'second', { name: 'Shinobi.en.srt', lang: 'en', provider: 'subdl' }, function (e2, second) {
+            assert.ifError(e2);
+            assert.notStrictEqual(second.fullPath, first.fullPath, 'a new name, so the open file is untouched');
+            assert.strictEqual(second.lang, 'en');
+            assert.strictEqual(second.name, 'Shinobi.en.srt');
+            // The video still points at one subtitle: the newest.
+            assert.strictEqual(SubStore.find(uri).fullPath, second.fullPath);
+            assert.strictEqual(fake._files[second.fullPath], 'second');
+            done();
+        });
+    });
+});
+
+test('the file a save replaces is removed when the player no longer holds it', function (t, done) {
+    global.localStorage = fakeLocalStorage();
+    var fake = fakeTizenWithLock();
+    global.tizen = fake;
+    var uri = 'file:///opt/media/USBDriveA1/Films/Other.2001.mkv';
+    SubStore.save(uri, 'one', { name: 'one.srt', lang: 'ar' }, function (e1, first) {
+        assert.ifError(e1);
+        SubStore.save(uri, 'two', { name: 'two.srt', lang: 'en' }, function (e2, second) {
+            assert.ifError(e2);
+            setTimeout(function () {
+                assert.strictEqual(fake._files[first.fullPath], undefined, 'the replaced file is gone');
+                assert.strictEqual(fake._files[second.fullPath], 'two');
+                done();
+            }, 0);
+        });
+    });
+});

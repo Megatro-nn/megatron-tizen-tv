@@ -1,7 +1,7 @@
-/* Back up and restore Tessel's own data as tessel-backup.json on a USB stick
+/* Back up and restore Megatron's own data as megatron-backup.json on a USB stick
  * (issue #115) or at the top of an SMB share (issue #132).
  *
- * Everything Tessel remembers lives in localStorage, and uninstalling the
+ * Everything Megatron remembers lives in localStorage, and uninstalling the
  * app wipes it, so the backup has to leave the TV.  The root of a USB stick
  * was the one place the app could write to that the user can carry to
  * another TV — until a 2024 set turned out to keep what apps write on a
@@ -25,7 +25,7 @@
  *   - The debug listener.
  *   - Recents, watched marks and resume positions, unless the user leaves
  *     them out.
- * The same plumbing writes the debug log out as tessel-log-<when>.txt
+ * The same plumbing writes the debug log out as megatron-log-<when>.txt
  * (Settings → Debug logging → Save debug log, issue #126), so a problem can
  * be reported after the fact without a listener running.
  * What stays out: caches that rebuild themselves (the TV locale, the list of
@@ -42,8 +42,13 @@
 var Backup = (function () {
     'use strict';
 
-    var FILE_NAME = 'tessel-backup.json';
-    var FORMAT    = 'tessel-backup';
+    var FILE_NAME = 'megatron-backup.json';
+    /* What this app wrote before the rename.  A backup made then still
+     * restores: the file is looked for under both names and the format
+     * marker is accepted in both spellings. */
+    var OLD_FILE_NAMES = ['tessel-backup.json'];
+    var FORMAT    = 'megatron-backup';
+    var OLD_FORMATS = ['tessel-backup'];
     var VERSION   = 1;
 
     var KEYS = {
@@ -133,7 +138,7 @@ var Backup = (function () {
         return {
             format:        FORMAT,
             version:       VERSION,
-            tesselVersion: opts.appVersion || '',
+            megatronVersion: opts.appVersion || '',
             exportedAt:    (opts.now || new Date()).toISOString(),
             passwords:     !!opts.passwords,
             data:          data
@@ -147,7 +152,8 @@ var Backup = (function () {
     function parse(text) {
         var b;
         try { b = JSON.parse(String(text || '').replace(/^﻿/, '')); } catch (e) { throw fail('notBackup'); }
-        if (!b || b.format !== FORMAT || typeof b.version !== 'number' ||
+        if (!b || (b.format !== FORMAT && OLD_FORMATS.indexOf(b.format) < 0) ||
+            typeof b.version !== 'number' ||
             !b.data || typeof b.data !== 'object') throw fail('notBackup');
         if (b.version > VERSION) throw fail('newer');
         return b;
@@ -398,11 +404,11 @@ var Backup = (function () {
 
     /* ── the debug log (issue #126) ───────────────────────────────────── */
 
-    /* tessel-log-20261002-0817.txt: a name per export, so the logs of two
+    /* megatron-log-20261002-0817.txt: a name per export, so the logs of two
      * occurrences don't overwrite each other on the way to the developer. */
     function logFileName(now) {
         var d = now || new Date();
-        return 'tessel-log-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) +
+        return 'megatron-log-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) +
                '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.txt';
     }
     function tvModel() {
@@ -414,7 +420,7 @@ var Backup = (function () {
     function startLogExport() {
         if (typeof Debug === 'undefined' || !Debug.exportText) return;
         var text = Debug.exportText({
-            'Tessel':     appVersion(),
+            'Megatron':   appVersion(),
             'TV':         tvModel(),
             'User-Agent': (typeof navigator !== 'undefined') ? navigator.userAgent : ''
         });
@@ -429,11 +435,25 @@ var Backup = (function () {
         });
     }
 
+    /* Read the backup file from a place: this build's name first, then the
+     * name the app wrote before the rename, so an old stick still restores. */
+    function readAnyBackup(d, cb) {
+        var names = [FILE_NAME].concat(OLD_FILE_NAMES);
+        function attempt(i) {
+            if (i >= names.length) { cb(new Error('no backup file')); return; }
+            readFrom(d, names[i], function (err, text) {
+                if (err) { attempt(i + 1); return; }
+                cb(null, text, names[i]);
+            });
+        }
+        attempt(0);
+    }
+
     /* Restore: pick where from, read the file there, then confirm what it
-     * is (when it was made, by which Tessel) before anything is replaced. */
+     * is (when it was made, by which Megatron) before anything is replaced. */
     function startRestore() {
         chooseDestination(I18n.t('backup.chooseSource'), function (d) {
-            readFrom(d, FILE_NAME, function (err, text) {
+            readAnyBackup(d, function (err, text, found) {
                 if (err) {
                     log('no backup at ' + destPath(d, FILE_NAME) + ': ' + (err.message || err));
                     toast(I18n.t('backup.notFound', destLabel(d)));
@@ -444,10 +464,11 @@ var Backup = (function () {
                 catch (e) { toast(I18n.t(e.code === 'newer' ? 'backup.err.newer' : 'backup.err.notBackup')); return; }
                 pick(I18n.t('backup.restoreTitle'), [{
                     code: '0',
-                    name: I18n.t('backup.entry', when(b.exportedAt), b.tesselVersion || '?', destLabel(d))
+                    name: I18n.t('backup.entry', when(b.exportedAt),
+                                 b.megatronVersion || b.tesselVersion || '?', destLabel(d))
                 }], function () {
                     restore(localStorage, b);
-                    log('restored from ' + destPath(d, FILE_NAME));
+                    log('restored from ' + destPath(d, found));
                     toast(I18n.t('backup.restored'));
                     // Every module read its storage at start-up, so start
                     // again rather than chase each one.  Soon, before any

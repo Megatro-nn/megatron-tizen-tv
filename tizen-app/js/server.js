@@ -1,5 +1,5 @@
 /* server.js — pairing with, and routing playback through, the optional
- * Tessel transcode server companion (runs on the user's AM6b+ box).
+ * Megatron transcode server companion (runs on the user's AM6b+ box).
  *
  * The idea: SMB browsing on the TV stays exactly as it is. The ONLY thing that
  * changes is where the bytes come from when you press play. If a transcode

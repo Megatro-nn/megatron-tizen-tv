@@ -59,6 +59,36 @@ var SubStore = (function () {
     }
     function fileNameFor(uri) { return hash(key(uri)) + '.srt'; }
 
+    /* A new name for every save.  The file from the last download is very
+     * likely still open in the player — it is the video's subtitle — and
+     * deleting a file in use and then creating it again is what made a
+     * second download for the same video fail while the first one worked:
+     * the delete is refused, the create then finds the name taken, and the
+     * save reports failure (1.0.3).  A fresh name never touches the file
+     * that is being read. */
+    var seq = 0;
+    function freshName(uri) {
+        seq += 1;
+        return hash(key(uri)) + '-' + Date.now().toString(36) + seq.toString(36) + '.srt';
+    }
+    /* The subtitle log lines: they go to the debug log, so a report from a
+     * TV carries what was asked, what came back and where it was written. */
+    function note(msg) {
+        try { if (typeof Debug !== 'undefined' && Debug.info) Debug.info('[SUB] store: ' + msg); }
+        catch (e) {}
+    }
+    /* Best effort: a file the player holds cannot be deleted, and leaving it
+     * costs a few kilobytes until the next save or a Clear. */
+    function removeFile(path) {
+        if (!path) return;
+        try {
+            tizen.filesystem.resolve(path, function (f) {
+                try { f.parent.deleteFile(f.fullPath); note('removed the file it replaced: ' + f.fullPath); }
+                catch (e) { note('kept ' + path + ' (still open): ' + (e.message || e)); }
+            }, function () {}, 'rw');
+        } catch (e) {}
+    }
+
     /* The subtitle saved for this video, or null: { fullPath, name, lang,
      * provider, ts } — ready to hand to Player as an external subtitle. */
     function find(uri) {
@@ -78,6 +108,7 @@ var SubStore = (function () {
     var ROOTS = ['wgt-private', 'wgt-private-tmp'];
 
     function writeIn(rootName, name, text, cb) {
+        note('writing ' + rootName + '/' + DIR + '/' + name);
         try {
             tizen.filesystem.resolve(rootName, function (root) {
                 var dir;
@@ -114,11 +145,26 @@ var SubStore = (function () {
      * the record the player takes: { fullPath, name, lang, provider, ext }.
      * meta: { name, lang, provider }. */
     function save(uri, text, meta, cb) {
-        var m = meta || {}, name = fileNameFor(uri);
+        var m = meta || {}, name = freshName(uri);
+        var prev = find(uri);
+        var last = '';
         function attempt(i) {
-            if (i >= ROOTS.length) { cb(new Error('the TV refused to store the subtitle')); return; }
+            if (i >= ROOTS.length) {
+                note('save failed for ' + key(uri) + ' after ' + ROOTS.length +
+                     ' place(s): ' + (last || 'unknown'));
+                var e = new Error('the TV refused to store the subtitle' +
+                                  (last ? ': ' + last : ''));
+                e.cause = last;
+                cb(e);
+                return;
+            }
             writeIn(ROOTS[i], name, text, function (err, got) {
-                if (err || !got) { attempt(i + 1); return; }
+                if (err || !got) {
+                    last = (err && (err.message || err)) || 'no file';
+                    note('  ' + ROOTS[i] + ' refused it: ' + last);
+                    attempt(i + 1);
+                    return;
+                }
                 var entry = {
                     fullPath: got.fullPath,
                     uri:      got.uri,
@@ -130,6 +176,8 @@ var SubStore = (function () {
                 var map = all();
                 map[key(uri)] = entry;
                 put(map);
+                note('wrote ' + entry.fullPath + ' (' + text.length + ' bytes) for ' + key(uri));
+                if (prev && prev.fullPath && prev.fullPath !== entry.fullPath) removeFile(prev.fullPath);
                 cb(null, entry);
             });
         }

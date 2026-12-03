@@ -206,7 +206,7 @@ var TvInfo = (function () {
 
     function getUA() { return (navigator && navigator.userAgent) || ''; }
 
-    /* Tessel's own version, from config.xml as installed. */
+    /* Megatron's own version, from config.xml as installed. */
     function getAppVersion() {
         try { return tizen.application.getAppInfo().version || ''; } catch (e) { return ''; }
     }
@@ -335,7 +335,7 @@ var LanguageList = (function () {
 
     /* 'Auto (file default)' and a subtitle file next to the video (issue
      * #165).  The TV's own player loads Film.srt for Film.mkv on its own;
-     * Tessel's Auto only adopted the track the container marks default and
+     * Megatron's Auto only adopted the track the container marks default and
      * never looked at the folder, so a lone Film.txt sat unused until it
      * was picked from the CC menu.  Which sidecar Auto takes, in order:
      *

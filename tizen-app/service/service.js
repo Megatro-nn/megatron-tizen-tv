@@ -1,5 +1,5 @@
 /* ============================================================================
- * Tessel — SMB proxy service  (Tizen Web Service application, Node.js runtime)
+ * Megatron — SMB proxy service  (Tizen Web Service application, Node.js runtime)
  * ----------------------------------------------------------------------------
  * The .wgt sandbox can't speak SMB (raw TCP 445 + the CIFS protocol), but a
  * hybrid <tizen:service> runs on the set's Node runtime and CAN open sockets.
@@ -2354,7 +2354,7 @@ function davRequest(server, method, target, headers, opts, cb) {
         var secure = u.protocol === 'https:';
         var h = {};
         for (var k in headers) if (headers[k] !== undefined) h[k] = headers[k];
-        h['User-Agent'] = 'Tessel';
+        h['User-Agent'] = 'Megatron';
         var sameHost = require('url').parse(davRoot(server.url)).host === u.host;
         var auth = sameHost ? davAuthorization(server, method, u.path) : '';
         if (auth) h['Authorization'] = auth;

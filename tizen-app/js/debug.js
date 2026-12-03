@@ -116,7 +116,7 @@ var Debug = (function () {
      * first.  The timestamps are seconds since the app started, which the
      * header gives as a clock time. */
     function exportText(info) {
-        var head = ['Tessel debug log',
+        var head = ['Megatron debug log',
                     'exported: ' + new Date().toISOString(),
                     'started:  ' + startedAt.toISOString() + ' (line timestamps count seconds from then)'];
         for (var k in info) if (info[k]) head.push(k + ': ' + info[k]);
@@ -169,7 +169,7 @@ var Debug = (function () {
     /* Boot banner — confirms the app loaded + the build it's from (only sent
      * when logging is enabled and an endpoint is set). */
     send('BOOT',
-         'Tessel starting; UA=' + navigator.userAgent +
+         'Megatron starting; UA=' + navigator.userAgent +
          '; href=' + location.href);
 
     return {

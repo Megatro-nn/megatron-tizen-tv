@@ -89,7 +89,7 @@
     var RESTART_THRESHOLD_MS = 3000;
 
     // Where the error hints send people for the transcode server.
-    var RELEASES_URL = 'github.com/PatrickSt1991/tessel-tizen-tv/releases';
+    var RELEASES_URL = 'github.com/Megatro-nn/megatron-tizen-tv/releases';
 
     /* ── State ────────────────────────────────────────────────────── */
     var state = {
@@ -714,7 +714,7 @@
     /* config.xml owns the real version; this is only the fallback for the
      * moment before the TV hands it over (or if it never does).  A test keeps
      * the two in step. */
-    var APP_VERSION = '1.0.8';
+    var APP_VERSION = '1.0.3';
     /* About carries no QR code any more: every code lives in one place,
      * Settings > Phone & QR codes (1.0.6 test 6).  About shows the version
      * and the project address as plain text. */
@@ -4849,6 +4849,14 @@
         return out.join(' · ');
     }
 
+    /* One line per step of a subtitle download in the debug log.  A report
+     * from a TV used to say "Failed" and nothing else, which cannot tell a
+     * dead link from a file the TV would not store. */
+    function subLog(msg) {
+        try { if (typeof Debug !== 'undefined' && Debug.info) Debug.info('[SUB] ' + msg); }
+        catch (e) {}
+    }
+
     /* The pack warning in words, or null when the list is normal (1.0.8). */
     function subAlert(notes, q) {
         var a = (typeof SubSearch !== 'undefined' && SubSearch.alertFor) ? SubSearch.alertFor(notes, q) : null;
@@ -4892,7 +4900,10 @@
         var videoKey = SubStore.key(state.playingUri);
         var cached = null;
         try { cached = SubCache.get(videoKey, lang); } catch (e) {}
+        subLog('search "' + name + '" lang=' + lang + ' video=' + videoKey +
+               ' key=' + (keys.subdl ? 'subdl,' : '') + (keys.subsource ? 'subsource' : ''));
         if (cached && cached.list && cached.list.length) {
+            subLog('search answered from the 24h cache: ' + cached.list.length + ' result(s)');
             showSubResults(cached.list, cached.notes || [], name, lang);
             return;
         }
@@ -4901,6 +4912,9 @@
             function (err, list, notes) {
                 if (token !== subSearchToken) return;    // left behind meanwhile
                 notes = notes || [];
+                subLog('search ' + (err ? 'failed: ' + (err.message || err)
+                                       : 'found ' + list.length + ' result(s)' +
+                                         (notes.length ? ' notes=' + notes.join(',') : '')));
                 if (err || !list || !list.length) { offerSubName(name, notes); return; }
                 try { SubCache.put(videoKey, lang, list, notes); } catch (e) {}
                 showSubResults(list, notes, name, lang);
@@ -5079,9 +5093,12 @@
          * subtitle was saved against the wrong video and then loaded by
          * itself every time that video was opened (Muse review, 1.0.5). */
         var targetUri = state.playingUri;
+        subLog('picked ' + candidate.provider + ' "' + (candidate.release || candidate.name) +
+               '" lang=' + lang + ' for ' + targetUri);
         SubSearch.download(candidate, { name: videoName, lang: lang, subsourceKey: keys.subsource },
             function (err, got) {
                 if (err || !got) {
+                    subLog('download failed: ' + ((err && (err.message || err)) || 'no file'));
                     /* A pack that holds no file for this episode is not the
                      * same failure as a broken download, and must not read
                      * like one (1.0.6 test 9). */
@@ -5092,10 +5109,17 @@
                     if (cb) cb(false, err);
                     return;
                 }
+                subLog('download ok: ' + got.text.length + ' bytes, file "' + got.name + '"');
                 SubStore.save(targetUri, got.text,
                     { name: got.name, lang: lang, provider: candidate.provider },
                     function (err2, entry) {
-                        if (err2 || !entry) { UI.toast(I18n.t('subs.failed')); if (cb) cb(false); return; }
+                        if (err2 || !entry) {
+                            subLog('save failed: ' + ((err2 && (err2.message || err2)) || 'no entry'));
+                            UI.toast(I18n.t('subs.failed'));
+                            if (cb) cb(false);
+                            return;
+                        }
+                        subLog('saved as ' + entry.fullPath + ' name="' + entry.name + '" lang=' + entry.lang);
                         /* Saved for the film it was picked for.  If something
                          * else is playing now, stop there: putting it on the
                          * new video would be the same mistake by another road. */
