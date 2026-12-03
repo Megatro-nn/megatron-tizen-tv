@@ -66,16 +66,16 @@ jobs:
           mkdir -p transcode-android/app/src/main/assets/licenses
           curl -fsSL --retry 3 -o transcode-android/app/src/main/assets/licenses/GPL-2.0.txt \
             https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
-          cat > transcode-android/app/src/main/assets/licenses/NOTICE.txt <<'TXT'
-This app contains FFmpeg (https://ffmpeg.org) and x264
-(https://www.videolan.org/developers/x264.html), both under the GNU General
-Public License version 2, built from source for Android arm64. The licence
-text is in GPL-2.0.txt beside this file.
-
-The source of the server inside this app, and the scripts that build it, are at
-https://github.com/Megatro-nn/megatron-tizen-tv (transcode-server/ and
-transcode-android/).
-TXT
+          printf '%s\n' \
+            'This app contains FFmpeg (https://ffmpeg.org) and x264' \
+            '(https://www.videolan.org/developers/x264.html), both under the GNU' \
+            'General Public License version 2, built from source for Android arm64.' \
+            'The licence text is in GPL-2.0.txt beside this file.' \
+            '' \
+            'The source of the server inside this app, and the scripts that build it, are at' \
+            'https://github.com/Megatro-nn/megatron-tizen-tv (transcode-server/ and' \
+            'transcode-android/).' \
+            > transcode-android/app/src/main/assets/licenses/NOTICE.txt
 
       - uses: gradle/actions/setup-gradle@v4
         with:
