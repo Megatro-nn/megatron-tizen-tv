@@ -54,23 +54,23 @@ effort than the transcoder itself — there are static binaries you can run
 straight, no container. They're built from the same Go source as the image and
 go through the same encoder auto-detection at startup.
 
-**1. Grab the binary** for your platform from the
-[Releases page](https://github.com/PatrickSt1991/tessel-tizen-tv/releases),
+**1. Grab the binary** for your platform from our
+[Releases page](https://github.com/Megatro-nn/megatron-tizen-tv/releases),
 under the latest `transcode-v*` tag:
 
-| OS | Asset | Bundled ffmpeg? |
+| OS | File | ffmpeg |
 |---|---|---|
-| Windows x64 | `tessel-transcode-windows-amd64.zip` | ✅ included (BtbN GPL build) |
-| Linux x64 | `tessel-transcode-linux-amd64.zip` | ✅ included (BtbN GPL build) |
-| Linux ARM64 (Raspberry Pi 4/5, generic ARM) | `tessel-transcode-linux-arm64.zip` | ✅ included |
-| macOS Apple Silicon | `tessel-transcode-darwin-arm64.zip` | ❌ run `brew install ffmpeg` |
-| macOS Intel | `tessel-transcode-darwin-amd64.zip` | ❌ run `brew install ffmpeg` |
+| Windows x64 | `megatron-transcode-windows-amd64.exe` | install it, or drop `ffmpeg.exe` and `ffprobe.exe` beside the program |
+| Linux x64 | `megatron-transcode-linux-amd64` | install it, or drop `ffmpeg` and `ffprobe` beside the program |
+| Linux ARM64 (Raspberry Pi 4/5, generic ARM) | `megatron-transcode-linux-arm64` | same |
+| macOS Apple Silicon | `megatron-transcode-darwin-arm64` | `brew install ffmpeg` |
+| macOS Intel | `megatron-transcode-darwin-amd64` | `brew install ffmpeg` |
 
-Unzip anywhere. On Windows + Linux that gets you `megatron-transcode(.exe)` plus
-`ffmpeg(.exe)` and `ffprobe(.exe)` in the same folder — the server picks them
-up automatically (the binary prepends its own directory to `PATH` at
-startup), so there's nothing to install. On macOS, `brew install ffmpeg` once
-and it's permanently on `PATH`.
+Each file is the server program itself, and **ffmpeg is not included**. Save it
+anywhere, make it runnable on Linux and macOS (`chmod +x megatron-transcode-...`),
+and either install ffmpeg or put `ffmpeg` and `ffprobe` in the same folder: the
+program adds its own folder to `PATH` at startup, so files dropped beside it are
+found without any setting.
 
 **2. Run it.** It listens on `:8200` on all interfaces, so it's reachable
 from the TV out of the box. You only need to point it at a writable data
@@ -126,38 +126,18 @@ binary uses `h264_videotoolbox` via macOS's hardware encoder.
 
 ## Run it on an Android phone
 
-No box at all? An Android phone (or tablet) can be the server. The
-`tessel-transcode-android-arm64.apk` on the
-[Releases page](https://github.com/PatrickSt1991/tessel-tizen-tv/releases)
-is this same server with ffmpeg built in, wrapped in a small app. It isn't on
-the Play Store: sideload it (open the APK on the phone and allow installing
-from your browser or file manager when Android asks).
+No box at all? An Android phone (or tablet) can be the server: this same server
+with ffmpeg built in, wrapped in a small app.
 
-1. Open **Megatron Transcode**. The server starts right away and shows the
-   address the TV should use, e.g. `http://192.168.1.42:8200`.
-2. Allow notifications, and tap **Allow running in the background** if the
-   button shows. Without that, Android's battery saver stops the server once
-   the screen goes off.
-3. Fill in your SMB share in the setup page shown below the status; it is the
-   same page a browser shows on port 8200.
-4. On the TV, continue with [Pair with the TV](#pair-with-the-tv).
+**The Megatron build of that app is not published yet.** Until it is,
+`megatron-transcode-android-arm64` on our Releases page is the server on its
+own, for anyone who wants to run it inside their own app; it needs an ffmpeg
+built for Android arm64 beside it.
 
-Turn on **Start when the phone boots** if the phone is a dedicated box.
-
-Things to know:
-
-- **Keep it on the charger and on the same Wi-Fi as the TV.** A notification
-  with a **Stop** button stays up while the server runs.
-- **Audio-only jobs are easy** (DTS / TrueHD to AAC or AC-3 with the video
-  copied), which is most of what the TV needs. A real video re-encode uses the
-  phone's hardware encoder (`h264_mediacodec`) when it accepts the job and
-  software x264 otherwise; long 4K encodes make a phone warm and it may slow
-  itself down.
-- **The address can change.** Phones get their IP from the router; when it
-  changes, the TV loses the server. Give the phone a fixed address (DHCP
-  reservation) in your router, or run **Find server on my network** on the
-  TV again.
-- 64-bit ARM only (`arm64-v8a`), Android 8 or newer.
+When the app is published it will install by sideloading (64-bit ARM only,
+Android 8 or newer), run with a notification and a Stop button while it works,
+and want the phone on the charger, on the same Wi-Fi as the TV, with a fixed
+address from your router so the TV does not lose it.
 
 ## Pair with the TV
 
