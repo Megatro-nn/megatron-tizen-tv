@@ -1,5 +1,5 @@
 {
-  "page.title": "Servidor de transcodificação Tessel",
+  "page.title": "Servidor de transcodificação Megatron",
   "page.sub": "Lê a sua partilha SMB, transcodifica apenas o que a TV não consegue reproduzir e envia-o de volta.",
   "status.title": "Estado",
   "status.encoder": "Codificador",

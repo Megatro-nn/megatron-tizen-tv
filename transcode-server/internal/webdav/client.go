@@ -133,7 +133,7 @@ func (c *Client) Get(ctx context.Context, path, rangeHeader string) (*http.Respo
 		if err != nil {
 			return nil, err
 		}
-		req.Header.Set("User-Agent", "Tessel transcode")
+		req.Header.Set("User-Agent", "Megatron transcode")
 		if rangeHeader != "" {
 			req.Header.Set("Range", rangeHeader)
 		}

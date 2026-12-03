@@ -1,5 +1,5 @@
 {
-  "page.title": "Serwer transkodowania Tessel",
+  "page.title": "Serwer transkodowania Megatron",
   "page.sub": "Odczytuje udział SMB, transkoduje tylko to, czego telewizor nie odtworzy, i przesyła strumieniowo z powrotem.",
   "status.title": "Stan",
   "status.encoder": "Koder",

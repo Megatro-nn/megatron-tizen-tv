@@ -1,5 +1,5 @@
 {
-  "page.title": "Server de transcodare Tessel",
+  "page.title": "Server de transcodare Megatron",
   "page.sub": "Citește partajarea SMB, transcodează doar ce nu poate reda televizorul și îl transmite înapoi.",
   "status.title": "Stare",
   "status.encoder": "Encoder",

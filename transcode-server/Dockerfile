@@ -10,7 +10,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -trimpath -ldflags="-s -w" -o /tessel-transcode .
+    go build -trimpath -ldflags="-s -w" -o /megatron-transcode .
 
 # ── runtime stage ────────────────────────────────────────────────────────────
 # Debian's ffmpeg covers software (libx264), VAAPI (Intel/AMD), V4L2 M2M and
@@ -24,12 +24,12 @@ RUN apt-get update \
       ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
-COPY --from=build /tessel-transcode /usr/local/bin/tessel-transcode
+COPY --from=build /megatron-transcode /usr/local/bin/megatron-transcode
 
 ENV DATA_DIR=/data \
-    WORK_DIR=/tmp/tessel-transcode \
+    WORK_DIR=/tmp/megatron-transcode \
     PORT=8200
 VOLUME /data
 EXPOSE 8200
 
-ENTRYPOINT ["/usr/local/bin/tessel-transcode"]
+ENTRYPOINT ["/usr/local/bin/megatron-transcode"]

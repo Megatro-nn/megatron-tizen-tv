@@ -1,5 +1,5 @@
 {
-  "page.title": "Tessel 트랜스코딩 서버",
+  "page.title": "Megatron 트랜스코딩 서버",
   "page.sub": "SMB 공유를 읽어 TV가 재생할 수 없는 파일만 트랜스코딩한 뒤 다시 스트리밍합니다.",
   "status.title": "상태",
   "status.encoder": "인코더",

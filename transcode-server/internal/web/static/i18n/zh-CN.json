@@ -1,5 +1,5 @@
 {
-  "page.title": "Tessel 转码服务器",
+  "page.title": "Megatron 转码服务器",
   "page.sub": "读取你的 SMB 共享，只转码电视无法播放的内容，再串流回电视。",
   "status.title": "状态",
   "status.encoder": "编码器",

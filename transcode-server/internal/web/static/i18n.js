@@ -21,7 +21,10 @@ const I18n = (() => {
     ['sv-SE', 'Svenska'], ['tr-TR', 'Türkçe'], ['uk-UA', 'Українська'], ['vi-VN', 'Tiếng Việt'],
     ['zh-CN', '简体中文'], ['zh-TW', '繁體中文'],
   ];
-  const STORE_KEY = 'tessel_setup_lang';
+  const STORE_KEY = 'megatron_setup_lang';
+  /* The key this page used before the rename: still read, so a browser that
+   * already picked a language keeps it. */
+  const OLD_STORE_KEY = 'tessel_setup_lang';
 
   let english = {};
   let strings = {};
@@ -74,7 +77,7 @@ const I18n = (() => {
 
   function chosen() {
     let saved = '';
-    try { saved = localStorage.getItem(STORE_KEY) || ''; } catch (e) {}
+    try { saved = localStorage.getItem(STORE_KEY) || localStorage.getItem(OLD_STORE_KEY) || ''; } catch (e) {}
     return match(saved || (navigator.languages && navigator.languages[0]) || navigator.language);
   }
 

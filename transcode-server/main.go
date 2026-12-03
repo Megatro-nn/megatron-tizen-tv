@@ -1,4 +1,4 @@
-// tessel-transcode — a tiny self-hosted companion for the Tessel Tizen TV app.
+// megatron-transcode — a tiny self-hosted companion for the Megatron Tizen TV app.
 //
 // It reads media from your SMB share, transcodes only what the TV can't decode
 // (DTS/TrueHD audio, unsupported video) into a TV-friendly HLS stream, and hands
@@ -37,13 +37,13 @@ func main() {
 	// The Android app starts this binary as a child process. If Android kills
 	// the app without running its shutdown path, we'd keep port 8200 bound
 	// and the next start would fail, so leave when our parent does.
-	if os.Getenv("TESSEL_EXIT_WITH_PARENT") == "1" {
+	if os.Getenv("MEGATRON_EXIT_WITH_PARENT") == "1" || os.Getenv("TESSEL_EXIT_WITH_PARENT") == "1" {
 		go exitWithParent()
 	}
 
 	port := envInt("PORT", 8200)
 	dataDir := envStr("DATA_DIR", "/data")
-	workDir := envStr("WORK_DIR", filepath.Join(os.TempDir(), "tessel-transcode"))
+	workDir := envStr("WORK_DIR", filepath.Join(os.TempDir(), "megatron-transcode"))
 
 	// Config (web-editable; created on first save).
 	cfg, err := config.Load(filepath.Join(dataDir, "config.json"))

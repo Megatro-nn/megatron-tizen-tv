@@ -1,5 +1,5 @@
 {
-  "page.title": "Tessel Transcode Server",
+  "page.title": "Megatron Transcode Server",
   "page.sub": "Reads your SMB share, transcodes only what the TV can't play, streams it back.",
   "status.title": "Status",
   "status.encoder": "Encoder",

@@ -1,6 +1,6 @@
-# Tessel Transcode Server
+# Megatron Transcode Server
 
-A tiny self-hosted companion for the [Tessel TV app](../). It runs on a small
+A tiny self-hosted companion for the [Megatron TV app](../). It runs on a small
 always-on box (e.g. an AM6b+), reads your media from an **SMB share**, and
 **transcodes only what the TV can't decode** — DTS / TrueHD audio, or an
 unsupported video codec — into a TV-friendly **HLS** stream. Files the TV can
@@ -23,8 +23,8 @@ nothing to clone or build.
 **One-liner:**
 
 ```bash
-docker run -d --name tessel-transcode --restart unless-stopped \
-  -p 8200:8200 -v "$PWD/tessel-data:/data" --device /dev/dri \
+docker run -d --name megatron-transcode --restart unless-stopped \
+  -p 8200:8200 -v "$PWD/megatron-data:/data" --device /dev/dri \
   ghcr.io/patrickst1991/tessel-transcode:latest
 ```
 
@@ -43,7 +43,7 @@ and **Browse share** to confirm it can see your files.
 
 Media on more than one NAS or server? Pick **+ Add another share** in the
 *Share to edit* list and fill that one in the same way. A paired TV copies every
-share, and plays each file through the box from the share it came from (Tessel
+share, and plays each file through the box from the share it came from (Megatron
 1.10.0 or later; older TV apps only use the first share).
 
 ## Run it natively (Windows / macOS / no-Docker Linux)
@@ -66,7 +66,7 @@ under the latest `transcode-v*` tag:
 | macOS Apple Silicon | `tessel-transcode-darwin-arm64.zip` | ❌ run `brew install ffmpeg` |
 | macOS Intel | `tessel-transcode-darwin-amd64.zip` | ❌ run `brew install ffmpeg` |
 
-Unzip anywhere. On Windows + Linux that gets you `tessel-transcode(.exe)` plus
+Unzip anywhere. On Windows + Linux that gets you `megatron-transcode(.exe)` plus
 `ffmpeg(.exe)` and `ffprobe(.exe)` in the same folder — the server picks them
 up automatically (the binary prepends its own directory to `PATH` at
 startup), so there's nothing to install. On macOS, `brew install ffmpeg` once
@@ -78,21 +78,21 @@ directory (where the config + pairing token live):
 
 ```bash
 # Linux / macOS
-DATA_DIR=./tessel-data ./tessel-transcode
+DATA_DIR=./megatron-data ./megatron-transcode
 
 # Windows (cmd.exe / PowerShell)
-set DATA_DIR=%CD%\tessel-data
-tessel-transcode.exe
+set DATA_DIR=%CD%\megatron-data
+megatron-transcode.exe
 ```
 
 **Upgrading from VLC TV Transcode Server?** The binary is now called
-`tessel-transcode`, but keep `DATA_DIR` pointing at your existing folder (e.g.
+`megatron-transcode`, but keep `DATA_DIR` pointing at your existing folder (e.g.
 `./vlc-data`) — that's where your share settings and pairing token live, so the
 TV stays paired.
 
 If you'd rather use a different port, set `PORT=8201` (etc.) in the same
 env. The default `/data` is fine inside Docker but won't exist on a native
-install — `./tessel-data` next to the binary is the easiest choice.
+install — `./megatron-data` next to the binary is the easiest choice.
 
 On first start, the binary prints something like:
 
@@ -103,7 +103,7 @@ listening on :8200
 
 If it instead exits with `ffmpeg not found — install ffmpeg`, your `ffmpeg`
 isn't on `PATH`. Either install it (see the table above) or put `ffmpeg(.exe)`
-and `ffprobe(.exe)` in the same folder as `tessel-transcode(.exe)`.
+and `ffprobe(.exe)` in the same folder as `megatron-transcode(.exe)`.
 
 Then open `http://<this-machine's-LAN-IP>:8200` and continue with [Pair with the
 TV](#pair-with-the-tv) below.
@@ -133,7 +133,7 @@ is this same server with ffmpeg built in, wrapped in a small app. It isn't on
 the Play Store: sideload it (open the APK on the phone and allow installing
 from your browser or file manager when Android asks).
 
-1. Open **Tessel Transcode**. The server starts right away and shows the
+1. Open **Megatron Transcode**. The server starts right away and shows the
    address the TV should use, e.g. `http://192.168.1.42:8200`.
 2. Allow notifications, and tap **Allow running in the background** if the
    button shows. Without that, Android's battery saver stops the server once
@@ -408,9 +408,9 @@ macOS and `mediacodec` in the Android app.
 |---|---|---|
 | `PORT` | `8200` | HTTP port |
 | `DATA_DIR` | `/data` | where `config.json` is persisted |
-| `WORK_DIR` | `/tmp/tessel-transcode` | scratch for HLS segments |
+| `WORK_DIR` | `/tmp/megatron-transcode` | scratch for HLS segments |
 | `FFMPEG`, `FFPROBE` | found on `PATH` | full path to ffmpeg / ffprobe, when they aren't on `PATH` under those names |
-| `TESSEL_NAME` | the host name | name the TV shows for this server |
+| `MEGATRON_NAME` | the host name | name the TV shows for this server |
 
 ## Known limitations (Phase 1)
 

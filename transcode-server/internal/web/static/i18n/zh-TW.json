@@ -1,5 +1,5 @@
 {
-  "page.title": "Tessel 轉碼伺服器",
+  "page.title": "Megatron 轉碼伺服器",
   "page.sub": "讀取你的 SMB 共用資料夾，只轉碼電視無法播放的內容，再串流回電視。",
   "status.title": "狀態",
   "status.encoder": "編碼器",

@@ -2,5 +2,5 @@
 /data/
 # local build artefacts
 /vlc-transcode
-/tessel-transcode
+/megatron-transcode
 *.test

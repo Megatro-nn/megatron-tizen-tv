@@ -1,5 +1,5 @@
 {
-  "page.title": "Tessel トランスコードサーバー",
+  "page.title": "Megatron トランスコードサーバー",
   "page.sub": "SMB共有を読み込み、テレビで再生できないものだけをトランスコードしてストリーミングします。",
   "status.title": "状態",
   "status.encoder": "エンコーダー",
