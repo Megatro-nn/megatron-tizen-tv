@@ -14,7 +14,7 @@
  * ~/.cache/megatron-remote.json.
  *
  * How it works: the TV accepts no incoming file transfers (no ssh, ftp or
- * SMB, and sdb can't write to the stick), but Tessel can download files.
+ * SMB, and sdb can't write to the stick), but Megatron can download files.
  * The script serves the files over HTTP and asks the running app, through
  * its DevTools socket, to download each one onto the stick (~12 MB/s on a
  * 2018 set).
