@@ -1,4 +1,4 @@
-package nl.madebypatrick.tessel.transcode;
+package app.megatron.transcode;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

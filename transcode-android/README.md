@@ -1,4 +1,4 @@
-# Tessel Transcode for Android
+# Megatron Transcode for Android
 
 The [transcode server](../transcode-server/) as an Android app, so a phone or
 tablet can do the work a box would. For using it, see
@@ -12,7 +12,7 @@ The app doesn't reimplement anything. It ships three executables in
 
 | File | What it is |
 |---|---|
-| `libtessel.so` | the Go server from `transcode-server/`, built for `android/arm64` |
+| `libmegatron.so` | the Go server from `transcode-server/`, built for `android/arm64` |
 | `libffmpeg.so` | ffmpeg 7.1 with x264 and MediaCodec |
 | `libffprobe.so` | ffprobe from the same build |
 
@@ -22,15 +22,15 @@ exception, and the installer only unpacks `lib*.so`. Hence the names, and
 `useLegacyPackaging` / `extractNativeLibs` so they land on disk as real files.
 
 `TranscodeService` is a foreground service (type `specialUse`) that starts
-`libtessel.so` with:
+`libmegatron.so` with:
 
 | Env | Value |
 |---|---|
 | `DATA_DIR` | the app's files dir (`config.json`, pairing token) |
 | `WORK_DIR` | `cache/hls` (segments) |
 | `FFMPEG`, `FFPROBE` | the two bundled executables |
-| `TESSEL_NAME` | the phone's model, shown on the TV |
-| `TESSEL_EXIT_WITH_PARENT` | `1`: the server exits when the app process dies, so port 8200 is free for the next start |
+| `MEGATRON_NAME` | the phone's model, shown on the TV |
+| `MEGATRON_EXIT_WITH_PARENT` | `1`: the server exits when the app process dies, so port 8200 is free for the next start |
 
 It holds a partial wake lock and a Wi-Fi lock while running, restarts the
 server with backoff if it exits, and keeps the last 400 log lines for the

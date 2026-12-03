@@ -1,4 +1,4 @@
-package nl.madebypatrick.tessel.transcode;
+package app.megatron.transcode;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Runs the Go transcode server (shipped as libtessel.so) as a child process and
+ * Runs the Go transcode server (shipped as libmegatron.so) as a child process and
  * keeps the phone awake enough to serve it: a foreground service so Android
  * leaves it alone, a partial wake lock so the CPU keeps encoding with the
  * screen off, and a Wi-Fi lock so the radio doesn't doze between requests.
@@ -33,7 +33,7 @@ import java.util.Map;
  */
 public class TranscodeService extends Service {
 
-    static final String ACTION_STOP = "nl.madebypatrick.tessel.transcode.STOP";
+    static final String ACTION_STOP = "app.megatron.transcode.STOP";
     static final int PORT = 8200;
 
     private static final String CHANNEL = "server";
@@ -95,7 +95,7 @@ public class TranscodeService extends Service {
         if (runner == null) {
             stopping = false;
             acquireLocks();
-            runner = new Thread(this::runLoop, "tessel-server");
+            runner = new Thread(this::runLoop, "megatron-server");
             runner.start();
         }
         return START_STICKY;
@@ -145,9 +145,9 @@ public class TranscodeService extends Service {
 
     private void runOnce() throws Exception {
         String libDir = getApplicationInfo().nativeLibraryDir;
-        File server = new File(libDir, "libtessel.so");
+        File server = new File(libDir, "libmegatron.so");
         if (!server.exists()) {
-            throw new IllegalStateException("libtessel.so missing from " + libDir);
+            throw new IllegalStateException("libmegatron.so missing from " + libDir);
         }
         File work = new File(getCacheDir(), "hls");
         //noinspection ResultOfMethodCallIgnored
@@ -163,8 +163,8 @@ public class TranscodeService extends Service {
         env.put("TMPDIR", getCacheDir().getAbsolutePath());
         env.put("FFMPEG", new File(libDir, "libffmpeg.so").getAbsolutePath());
         env.put("FFPROBE", new File(libDir, "libffprobe.so").getAbsolutePath());
-        env.put("TESSEL_NAME", deviceName());
-        env.put("TESSEL_EXIT_WITH_PARENT", "1");
+        env.put("MEGATRON_NAME", deviceName());
+        env.put("MEGATRON_EXIT_WITH_PARENT", "1");
 
         addLog("-- starting server");
         Process p = pb.start();
@@ -199,21 +199,21 @@ public class TranscodeService extends Service {
         if (!brand.isEmpty() && !m.toLowerCase().startsWith(brand.toLowerCase())) {
             m = Character.toUpperCase(brand.charAt(0)) + brand.substring(1) + " " + m;
         }
-        return m.isEmpty() ? "Tessel on Android" : m;
+        return m.isEmpty() ? "Megatron on Android" : m;
     }
 
     // ── locks ───────────────────────────────────────────────────────────────
 
     private void acquireLocks() {
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tessel:server");
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "megatron:server");
         wakeLock.setReferenceCounted(false);
         wakeLock.acquire();
 
         WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
         @SuppressWarnings("deprecation")
         int mode = WifiManager.WIFI_MODE_FULL_HIGH_PERF;
-        wifiLock = wm.createWifiLock(mode, "tessel:server");
+        wifiLock = wm.createWifiLock(mode, "megatron:server");
         wifiLock.setReferenceCounted(false);
         wifiLock.acquire();
     }

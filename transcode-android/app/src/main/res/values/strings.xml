@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Tessel Transcode</string>
+    <string name="app_name">Megatron Transcode</string>
     <string name="channel_name">Transcode server</string>
     <string name="notif_starting">Starting…</string>
     <string name="notif_stopping">Stopping…</string>

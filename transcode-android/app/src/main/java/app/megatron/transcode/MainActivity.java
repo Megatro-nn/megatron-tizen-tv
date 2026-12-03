@@ -1,4 +1,4 @@
-package nl.madebypatrick.tessel.transcode;
+package app.megatron.transcode;
 
 import android.Manifest;
 import android.app.Activity;
@@ -195,7 +195,7 @@ public class MainActivity extends Activity {
                 .setPositiveButton(R.string.close, null)
                 .setNeutralButton(R.string.copy, (d, w) -> {
                     ClipboardManager cm = getSystemService(ClipboardManager.class);
-                    cm.setPrimaryClip(ClipData.newPlainText("Tessel log", copy));
+                    cm.setPrimaryClip(ClipData.newPlainText("Megatron log", copy));
                 })
                 .show();
     }

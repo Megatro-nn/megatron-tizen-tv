@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Go transcode server for Android arm64 as libtessel.so (see
+# Builds the Go transcode server for Android arm64 as libmegatron.so (see
 # build-ffmpeg.sh for why an executable wears a .so name).
 #
 # cgo is on, through the NDK's clang, for one reason: DNS. A pure-Go build
@@ -20,5 +20,5 @@ OUT=$(cd "$OUT" && pwd)
 cd "$HERE/../../transcode-server"
 CGO_ENABLED=1 GOOS=android GOARCH=arm64 \
 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android${API}-clang" \
-  go build -trimpath -ldflags="-s -w" -o "$OUT/libtessel.so" .
-ls -la "$OUT/libtessel.so"
+  go build -trimpath -ldflags="-s -w" -o "$OUT/libmegatron.so" .
+ls -la "$OUT/libmegatron.so"

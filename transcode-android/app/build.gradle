@@ -18,11 +18,11 @@ def keystorePath = System.getenv("ANDROID_KEYSTORE_FILE")
 def hasReleaseKey = keystorePath && file(keystorePath).exists()
 
 android {
-    namespace "nl.madebypatrick.tessel.transcode"
+    namespace "app.megatron.transcode"
     compileSdk 35
 
     defaultConfig {
-        applicationId "nl.madebypatrick.tessel.transcode"
+        applicationId "app.megatron.transcode"
         minSdk 26
         targetSdk 35
         versionCode versionCodeNum
@@ -59,7 +59,7 @@ android {
 
     packaging {
         jniLibs {
-            // libtessel.so / libffmpeg.so / libffprobe.so are executables, not
+            // libmegatron.so / libffmpeg.so / libffprobe.so are executables, not
             // libraries we load. They have to exist as real files in
             // nativeLibraryDir to be exec'd, so keep the installer extracting
             // them instead of mapping them straight out of the APK.

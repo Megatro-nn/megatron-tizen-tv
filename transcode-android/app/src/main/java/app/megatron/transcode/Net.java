@@ -1,4 +1,4 @@
-package nl.madebypatrick.tessel.transcode;
+package app.megatron.transcode;
 
 import android.content.Context;
 import android.net.ConnectivityManager;

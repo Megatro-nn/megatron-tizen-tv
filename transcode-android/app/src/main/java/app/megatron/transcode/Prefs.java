@@ -1,4 +1,4 @@
-package nl.madebypatrick.tessel.transcode;
+package app.megatron.transcode;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -7,7 +7,7 @@ final class Prefs {
     private Prefs() {}
 
     private static SharedPreferences p(Context ctx) {
-        return ctx.getSharedPreferences("tessel", Context.MODE_PRIVATE);
+        return ctx.getSharedPreferences("megatron", Context.MODE_PRIVATE);
     }
 
     /** Start the server on boot and after an update. */
