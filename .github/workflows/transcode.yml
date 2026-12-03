@@ -1,0 +1,136 @@
+# Builds the two things that need a real toolchain: the Android app with
+# ffmpeg compiled in, and the container image.
+#
+# Nothing is published as a release. The APK is left as a downloadable
+# artifact on the run; the image goes to GitHub's own container registry
+# under this repository, using the token the run is given.
+name: Transcode builds
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: transcode-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: Android app (arm64, ffmpeg built in)
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Android platform, build tools and NDK
+        run: |
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973" > /dev/null
+          echo "NDK=$ANDROID_SDK_ROOT/ndk/27.0.12077973" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache-dependency-path: transcode-server/go.sum
+
+      # The ffmpeg build is the slow part; a re-run of the same script reuses it.
+      - name: Cache the ffmpeg and x264 build
+        uses: actions/cache@v4
+        with:
+          path: transcode-android/.ffmpeg-build
+          key: ffmpeg-${{ runner.os }}-7.1.1-${{ hashFiles('transcode-android/scripts/build-ffmpeg.sh') }}
+
+      - name: Build ffmpeg and ffprobe for Android arm64
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          chmod +x transcode-android/scripts/build-ffmpeg.sh
+          transcode-android/scripts/build-ffmpeg.sh "$NDK" transcode-android/app/src/main/jniLibs/arm64-v8a
+
+      - name: Build the server as libmegatron.so
+        run: |
+          chmod +x transcode-android/scripts/build-server.sh
+          transcode-android/scripts/build-server.sh "$NDK" transcode-android/app/src/main/jniLibs/arm64-v8a
+
+      # The app carries GPL ffmpeg and x264, so the licence text and where the
+      # source is go inside it.
+      - name: Licence text into the app
+        run: |
+          mkdir -p transcode-android/app/src/main/assets/licenses
+          curl -fsSL --retry 3 -o transcode-android/app/src/main/assets/licenses/GPL-2.0.txt \
+            https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
+          cat > transcode-android/app/src/main/assets/licenses/NOTICE.txt <<'TXT'
+This app contains FFmpeg (https://ffmpeg.org) and x264
+(https://www.videolan.org/developers/x264.html), both under the GNU General
+Public License version 2, built from source for Android arm64. The licence
+text is in GPL-2.0.txt beside this file.
+
+The source of the server inside this app, and the scripts that build it, are at
+https://github.com/Megatro-nn/megatron-tizen-tv (transcode-server/ and
+transcode-android/).
+TXT
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build the APK
+        working-directory: transcode-android
+        env:
+          VERSION_NAME: '1.0.0'
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: What was built
+        run: |
+          ls -l transcode-android/app/build/outputs/apk/release/
+          APK=$(ls transcode-android/app/build/outputs/apk/release/*.apk | head -1)
+          BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK" | head -5
+          unzip -l "$APK" | grep -E "libmegatron|libffmpeg|libffprobe|licenses"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: megatron-transcode-apk
+          path: transcode-android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  image:
+    name: Container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Sign in to GitHub's registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: transcode-server
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/megatro-nn/megatron-transcode:latest
+            ghcr.io/megatro-nn/megatron-transcode:transcode-v1.0.0
+          labels: |
+            org.opencontainers.image.source=https://github.com/Megatro-nn/megatron-tizen-tv
+            org.opencontainers.image.description=Megatron Transcode Server
