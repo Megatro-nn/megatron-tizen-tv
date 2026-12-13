@@ -6,7 +6,7 @@ const css = fs.readFileSync(path.join(__dirname, '../../tizen-app/css/style.css'
 test('player buttons keep the glass outline look (style D)', () => {
     assert.match(css, /glass outline look/);
     assert.match(css, /\.controls \.ctrl\s*\{[^}]*border:\s*2px solid rgba\(255,255,255,\.55\)/);
-    assert.match(css, /\.controls \.ctrl:focus[^{]*\{[^}]*box-shadow:\s*0 0 24px var\(--accent\)/);
+    assert.match(css, /\.controls \.ctrl:focus[^{]*\{[^}]*box-shadow:\s*0 0 0 4px var\(--accent\)/);
 });
 
 test('a focused tile keeps its padding so text does not run under the icon', () => {

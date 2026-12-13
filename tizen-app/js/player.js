@@ -524,8 +524,13 @@ var Player = (function () {
      * up a 250 ms interval that checks Player.currentTime() and paints the
      * matching cue.  Works on AVPlay even when its own subtitle callback
      * is unreliable. */
+    /* Bumped on every start/stop, so a subtitle file that finishes
+     * loading after playback stopped (or another sub was picked) can't
+     * restart the poller for a file that is no longer playing (1.0.4). */
+    var extSubToken = 0;
     function startExternalSubtitle(sub) {
         stopExternalSubtitle();
+        var token = ++extSubToken;
         // Incremental embedded tracks publish one stable cue array up front.
         // Keep that reference so the poller automatically sees cues appended
         // by the background scanner without rewriting a growing SRT file.
@@ -537,6 +542,7 @@ var Player = (function () {
         }
         if (!sub || typeof Browser === 'undefined' || !Browser.readSubtitleText) return;
         Browser.readSubtitleText(sub, function (err, text) {
+            if (token !== extSubToken) return;
             if (err) {
                 if (typeof Debug !== 'undefined') Debug.error('external sub load: ' + (err.message || err));
                 return;
@@ -557,6 +563,7 @@ var Player = (function () {
         });
     }
     function stopExternalSubtitle() {
+        extSubToken++;
         clearInterval(extPollTimer);
         extPollTimer = null;
         extCues = null;

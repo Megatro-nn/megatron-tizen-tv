@@ -80,6 +80,19 @@ var DLNA = (function () {
                      lang: s.lang || '', ext: s.ext, uri: s.url };
         });
     }
+    /* The picture a row draws in the icon views: the episode's companion
+     * picture when the server listed one, else the artwork the server
+     * itself offers for the item, else the photo itself. */
+    function thumbOf(e, k) {
+        if (e._companionThumb && e._companionThumb.url)
+            return { uri: e._companionThumb.url, size: e._companionThumb.size,
+                     contain: e._companionThumbKind === 'poster' };
+        if ((k === 'video' || k === 'audio') && e.art)
+            return { uri: e.art, size: 0, contain: k === 'audio' };
+        if (k === 'image' && e.url)
+            return { uri: e.url, size: e.size, contain: false };
+        return null;
+    }
     function picturesOf(entries) {
         return entries.filter(function (e) { return kindOf(e) === 'image'; })
                       .map(function (e) { return { uri: e.url, title: e.title, size: e.size }; });
@@ -205,8 +218,18 @@ var DLNA = (function () {
                 message('!', why);
                 return;
             }
+            /* Episode companions by title: a server rarely lists sidecar
+             * files at all (subtitles arrive attached to the video), but
+             * when it does list the episode's picture next to it, the same
+             * universal switch hides it and it becomes the thumbnail. */
+            var all = res.entries || [];
+            all.forEach(function (e) { e.name = e.title || ''; e.kind = kindOf(e); });
+            FileTypes.applyCompanions(all);
             var filter = Settings.get('browseFilter');
-            var entries = (res.entries || []).filter(function (e) { return FileTypes.shown(filter, kindOf(e)); });
+            var hideCompanions = Settings.get('hideCompanions');
+            var entries = all.filter(function (e) {
+                return FileTypes.shown(filter, kindOf(e)) && !(hideCompanions && e._isCompanion);
+            });
             dbg('browse ' + JSON.stringify(here.id) + ': ' + entries.length + ' shown of ' + (res.entries || []).length);
             draw(entries, focusTitle, function backHere(title) {
                 return function (last) {
@@ -234,6 +257,7 @@ var DLNA = (function () {
             up.addEventListener('click', goUp);
             ul.appendChild(up);
         }
+        var frag = document.createDocumentFragment();
         entries.forEach(function (e) {
             var k = kindOf(e);
             var meta = e.isDir ? '' : e.duration ? clock(e.duration) : humanSize(e.size);
@@ -241,7 +265,8 @@ var DLNA = (function () {
             var li = row(FileTypes.icon(k), e.title, meta);
             li.dataset.dir = e.isDir ? '1' : '0';
             if (RV) RV.decorate(li, e, k, { cc: (!e.isDir && k === 'video' && e.subs) ? e.subs.length : 0,
-                                            len: (!e.isDir && e.duration) ? clock(e.duration) : '' });
+                                            len: (!e.isDir && e.duration) ? clock(e.duration) : '',
+                                            thumb: thumbOf(e, k) });
             if (k === 'other') li.classList.add('unopenable');
             if (isPlayable(k)) li.dataset.uri = e.url;
             if (focusTitle && e.title === focusTitle) focus = li;
@@ -260,8 +285,9 @@ var DLNA = (function () {
                 teardownBack();
                 if (window.VlcApp && window.VlcApp.play) window.VlcApp.play('dlna', playlist, idx, null, backHere(e.title));
             });
-            ul.appendChild(li);
+            frag.appendChild(li);
         });
+        ul.appendChild(frag);
         if (!entries.length) ul.appendChild(row('i', I18n.t('browse.empty')));
 
         if (window.VlcApp && window.VlcApp.markNowPlaying) window.VlcApp.markNowPlaying();

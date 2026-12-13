@@ -666,9 +666,19 @@ var SMB = (function () {
             // looked up before the filter, which may hide pictures.
             var artName = FileTypes.folderArt(entries.map(function (e) { return e.isDir ? '' : e.name; }));
             var art = artName ? streamUrl(join(path, artName), current) : null;
+            /* Episode companions on the unfiltered listing (thumbnail
+             * found even when pictures are filtered out); matched files
+             * leave the list only when the universal switch is on. */
+            var pairedSubs = [];
+            Object.keys(sidecars).forEach(function (k) {
+                sidecars[k].forEach(function (s) { pairedSubs.push(s); });
+            });
+            FileTypes.applyCompanions(entries, pairedSubs);
             var filter = Settings.get('browseFilter'), showHidden = Settings.get('showHidden');
+            var hideCompanions = Settings.get('hideCompanions');
             entries = entries.filter(function (e) {
-                return (showHidden || !FileTypes.isHidden(e.name)) && FileTypes.shown(filter, e.isDir ? 'dir' : FileTypes.kind(e.name));
+                return (showHidden || !FileTypes.isHidden(e.name)) && FileTypes.shown(filter, e.isDir ? 'dir' : FileTypes.kind(e.name)) &&
+                       !(hideCompanions && e._isCompanion);
             });
             var RV = window.RemoteViews;
             if (RV) {
@@ -688,6 +698,18 @@ var SMB = (function () {
             var pictures = entries
                 .filter(function (e) { return !e.isDir && FileTypes.kind(e.name) === 'image'; })
                 .map(function (e) { return { uri: streamUrl(join(path, e.name), current), title: e.name, size: e.size }; });
+            /* The picture a row draws in the icon views: an episode's
+             * companion picture, or the photo itself. */
+            function thumbOf(e, kind) {
+                if (e._companionThumb)
+                    return { uri: streamUrl(join(path, e._companionThumb.name), current),
+                             size: e._companionThumb.size,
+                             contain: e._companionThumbKind === 'poster' };
+                if (kind === 'image')
+                    return { uri: streamUrl(join(path, e.name), current), size: e.size,
+                             contain: /\.png$/i.test(e.name) || /logo|banner|clearart|disc/i.test(e.name) };
+                return null;
+            }
             var srv = current, stackHere = pathStack.slice();
             // Back to this folder from a viewer or the player — also after the
             // user left the share meanwhile (music playing on), which is why
@@ -710,6 +732,7 @@ var SMB = (function () {
             }
 
             var focus = null;
+            var frag = document.createDocumentFragment();
             entries.forEach(function (e) {
                 var kind = e.isDir ? 'dir' : FileTypes.kind(e.name);
                 var li = document.createElement('li');
@@ -723,7 +746,7 @@ var SMB = (function () {
                     '<span class="name">' + esc(e.name) + '</span>' +
                     (e.isDir ? '<span class="fav-mark">♥</span>'
                              : subBadge + '<span class="meta">' + humanSize(e.size) + '</span>');
-                if (RV) RV.decorate(li, e, kind, { cc: subs.length });
+                if (RV) RV.decorate(li, e, kind, { cc: subs.length, thumb: thumbOf(e, kind) });
                 // A folder row can be pinned to Favorites with ► (issue #140);
                 // app.js reads what to pin off the row.
                 if (e.isDir) {
@@ -749,8 +772,9 @@ var SMB = (function () {
                     // Leaving the player comes back to this folder.
                     if (window.VlcApp && window.VlcApp.play) window.VlcApp.play('smb', playlist, idx, null, backHere(e.name));
                 });
-                ul.appendChild(li);
+                frag.appendChild(li);
             });
+            ul.appendChild(frag);
 
             if (!ul.children.length)
                 ul.innerHTML = '<li><span class="icon">i</span><span class="name">' + esc(I18n.t('browse.empty')) + '</span></li>';

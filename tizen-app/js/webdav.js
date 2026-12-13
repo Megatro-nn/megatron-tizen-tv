@@ -254,9 +254,18 @@ var WebDAV = (function () {
             var sidecars = SMB.siblingSubtitles(entries, path, srv, streamUrl);
             var artName = FileTypes.folderArt(entries.map(function (e) { return e.isDir ? '' : e.name; }));
             var art = artName ? streamUrl(join(path, artName), srv) : null;
+            /* Episode companions on the unfiltered listing; matched files
+             * leave the list only when the universal switch is on. */
+            var pairedSubs = [];
+            Object.keys(sidecars).forEach(function (k) {
+                sidecars[k].forEach(function (s) { pairedSubs.push(s); });
+            });
+            FileTypes.applyCompanions(entries, pairedSubs);
             var filter = Settings.get('browseFilter'), showHidden = Settings.get('showHidden');
+            var hideCompanions = Settings.get('hideCompanions');
             entries = entries.filter(function (e) {
-                return (showHidden || !FileTypes.isHidden(e.name)) && FileTypes.shown(filter, e.isDir ? 'dir' : FileTypes.kind(e.name));
+                return (showHidden || !FileTypes.isHidden(e.name)) && FileTypes.shown(filter, e.isDir ? 'dir' : FileTypes.kind(e.name)) &&
+                       !(hideCompanions && e._isCompanion);
             });
             dbg('list ' + JSON.stringify(path || '/') + ': ' + entries.length + ' shown');
             var RV = window.RemoteViews;
@@ -278,6 +287,18 @@ var WebDAV = (function () {
                     setupBack(); render(path, (last && last.title) || name);
                 };
             }
+            /* The picture a row draws in the icon views: an episode's
+             * companion picture, or the photo itself. */
+            function thumbOf(e, kind) {
+                if (e._companionThumb)
+                    return { uri: streamUrl(join(path, e._companionThumb.name), srv),
+                             size: e._companionThumb.size,
+                             contain: e._companionThumbKind === 'poster' };
+                if (kind === 'image')
+                    return { uri: streamUrl(join(path, e.name), srv), size: e.size,
+                             contain: /\.png$/i.test(e.name) || /logo|banner|clearart|disc/i.test(e.name) };
+                return null;
+            }
 
             var list_ = ul();
             list_.innerHTML = '';
@@ -290,6 +311,7 @@ var WebDAV = (function () {
                 list_.appendChild(up);
             }
             var focus = null;
+            var frag = document.createDocumentFragment();
             entries.forEach(function (e) {
                 var kind = e.isDir ? 'dir' : FileTypes.kind(e.name);
                 var li = document.createElement('li');
@@ -302,7 +324,7 @@ var WebDAV = (function () {
                     '<span class="name">' + esc(e.name) + '</span>' +
                     (e.isDir ? '<span class="fav-mark">♥</span>'
                              : subBadge + '<span class="meta">' + humanSize(e.size) + '</span>');
-                if (RV) RV.decorate(li, e, kind, { cc: subs.length });
+                if (RV) RV.decorate(li, e, kind, { cc: subs.length, thumb: thumbOf(e, kind) });
                 if (e.isDir) {
                     var fav = { kind: 'webdav', srv: srv, path: join(path, e.name), name: e.name };
                     li.dataset.fav = JSON.stringify(fav);
@@ -318,8 +340,9 @@ var WebDAV = (function () {
                     teardownBack();
                     if (window.VlcApp && window.VlcApp.play) window.VlcApp.play('webdav', playlist, idx, null, backHere(e.name));
                 });
-                list_.appendChild(li);
+                frag.appendChild(li);
             });
+            list_.appendChild(frag);
             if (!list_.children.length)
                 list_.innerHTML = '<li><span class="icon">i</span><span class="name">' + esc(I18n.t('browse.empty')) + '</span></li>';
 

@@ -51,6 +51,12 @@ var Settings = (function () {
         // Off by default: on a stick or share written from a Mac those are
         // "._movie.mp4" companions and .DS_Store, which only get in the way.
         showHidden:       false,
+        // Hide the picture/subtitle files that belong to a video in the
+        // same folder (S01E01.jpg, S01E01.en.srt) and draw the picture as
+        // the episode's thumbnail instead.  One switch for every folder
+        // and source, also in the folder's View menu; only matched
+        // companions hide, unmatched pictures/subtitles stay listed.
+        hideCompanions:   true,
         // Megatron: how a USB folder is drawn and ordered.
         browseView:       'large',     // 'details' | 'list' | 'large' | 'small' | 'tiles'
         browseSort:       'name-asc',  // 'name'|'date'|'size'|'type' + '-asc'|'-desc'

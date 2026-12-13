@@ -42,18 +42,33 @@ var Favorites = (function () {
     }
 
     function create(storage) {
+        /* Parsed list, keyed by the raw stored string (1.0.4): find()
+         * runs once per folder row of a listing and used to re-parse
+         * localStorage every time.  An outside write (backup restore)
+         * changes the raw string and is seen on the next read. */
+        var cachedRaw, cachedItems = null;
         function list() {
             var raw = null;
             try { raw = storage && storage.getItem(KEY); } catch (e) {}
+            if (cachedItems && raw === cachedRaw) return cachedItems.slice();
             var v = null;
             try { v = raw ? JSON.parse(raw) : []; } catch (e) {}
             if (!Array.isArray(v)) return [];
-            return v.filter(function (f) {
+            cachedRaw = raw;
+            cachedItems = v.filter(function (f) {
                 return f && isKind(f.kind) && typeof f.path === 'string';
             });
+            return cachedItems.slice();
         }
         function write(items) {
-            try { storage.setItem(KEY, JSON.stringify(items)); } catch (e) {}
+            var raw = JSON.stringify(items);
+            try {
+                storage.setItem(KEY, raw);
+                cachedRaw = raw;
+                cachedItems = items.slice();
+            } catch (e) {
+                cachedItems = null;
+            }
         }
         function indexOf(items, id) {
             for (var i = 0; i < items.length; i++) if (items[i].id === id) return i;

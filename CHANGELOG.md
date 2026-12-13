@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.4
+
+A speed release, plus tidier episode folders.
+
+- Holding an arrow key in a big folder keeps up. The cursor no longer re-measures every row on every press.
+- Big folders and long channel lists open sooner: the first screenful is drawn straight away and the rest follows, instead of the whole list being built before anything shows.
+- The app starts sooner. Its scripts ship as one bundled file instead of 38 separate ones, and the stylesheet is minified.
+- Focus changes paint without the soft transitions that made older TVs repaint on every press. The player buttons' focus ring is a plain ring instead of a glow.
+- Fixed: a subtitle file that finished loading after playback had stopped could restart its timer for a film that was no longer playing.
+- Episode folders are tidier: a video's own picture and subtitle files are hidden and the picture becomes the episode's thumbnail. One switch for every folder — in the folder's View menu and in Settings. Pictures and subtitles that belong to no video still show.
+
+**Not done**
+
+- Lazy-loading the rarely used modules (subtitle search, QR, backup, the network browsers) was left alone: once the scripts are bundled, splitting them again risks more than it saves.
+- The duration cache still writes through on every probe, so a duration read once is never read again even if the app is killed straight after.
+
 ## 1.0.3
 
 Everything since v1.0.2, in the order you are likely to meet it.

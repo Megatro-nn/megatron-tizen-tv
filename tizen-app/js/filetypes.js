@@ -79,10 +79,161 @@ var FileTypes = (function () {
         return best;
     }
 
+    /* ── Episode companions ──────────────────────────────────────────
+     * The picture and subtitle files that belong to a video (or song) in
+     * the same folder: "S01E01.jpg", "S01E01-thumb.jpg", "S01E01-poster.png",
+     * "S01E01-fanart.jpg", "S01E01.en.srt".  With Settings → Hide episode
+     * pictures & subtitles on, a listing leaves those files out and the
+     * best picture becomes the episode's thumbnail instead; a picture or
+     * subtitle that matches nothing in the folder is an ordinary file and
+     * stays listed.  Clearart, logos, banners and disc art are not episode
+     * pictures: they neither hide nor stand in as a thumbnail.
+     *
+     * Thumbnail rank, best first: -thumb, the same name, -poster, -fanart.
+     * Subtitles hide only when the player's own pairing (SubMatch) gave
+     * them to a file in this folder — language tags and the loose matches
+     * included, files from a Subs subfolder excluded (they were never in
+     * this listing).  Without pairing information (DLNA titles) the strict
+     * name rule applies: the video's name, or its name plus dot-tags.
+     *
+     * companions(entries, pairedSubs) is pure and map-based (one pass to
+     * index the playable stems, one over the pictures/subtitles), so a
+     * folder of thousands costs no more per row than a folder of ten.
+     * entries: [{ name, isDir, kind? }] — kind may be supplied when the
+     * name carries no extension (DLNA titles).  pairedSubs, when given, is
+     * the flat list of subtitle entries pairing produced for this folder
+     * ({ name, dir?, video?, loose? }); when omitted, each entry's own
+     * `subtitles` list is collected instead.
+     * Returns { hidden: [entryIndex…], thumbFor: {videoIndex: imageIndex},
+     *           thumbKind: {videoIndex: 'thumb'|'exact'|'poster'|'fanart'} }. */
+    var SUBTITLE_EXTS = ['srt', 'vtt', 'ass', 'ssa', 'smi', 'sami', 'txt'];
+    function isSubtitle(name) { return SUBTITLE_EXTS.indexOf(ext(name)) >= 0; }
+
+    /* The name without its extension — but only when the extension is one
+     * we know, so a DLNA title like "Movie.2019" keeps its whole name. */
+    function stem(name) {
+        var s = String(name || '');
+        var slash = s.lastIndexOf('/');
+        if (slash >= 0) s = s.slice(slash + 1);
+        var e = ext(s);
+        return (e && (byExt[e] || SUBTITLE_EXTS.indexOf(e) >= 0))
+            ? s.slice(0, s.length - e.length - 1) : s;
+    }
+    function entryKind(e) {
+        if (e.isDir) return 'dir';
+        return (e.kind && KINDS[e.kind]) ? e.kind : kind(e.name);
+    }
+    var THUMB_SUFFIX = { thumb: 0, thumbnail: 0, poster: 2, fanart: 3 };
+    var THUMB_KIND = ['thumb', 'exact', 'poster', 'fanart'];
+    var IMAGE_EXT_RANK = { jpg: 0, jpeg: 0, png: 1, webp: 2, gif: 3, bmp: 4 };
+
+    function companions(entries, pairedSubs) {
+        entries = entries || [];
+        var playableByStem = {}, i, e, k;
+        for (i = 0; i < entries.length; i++) {
+            e = entries[i];
+            k = entryKind(e);
+            if (k === 'video' || k === 'audio') {
+                var st = stem(e.name).toLowerCase();
+                (playableByStem[st] = playableByStem[st] || []).push(i);
+            }
+        }
+        var hidden = {}, thumbFor = {}, thumbRank = {};
+        function offerThumb(videoIdx, imageIdx, rank) {
+            var cur = thumbFor[videoIdx];
+            if (cur === undefined || rank < thumbRank[videoIdx] ||
+                (rank === thumbRank[videoIdx] &&
+                 (IMAGE_EXT_RANK[ext(entries[imageIdx].name)] || 9) <
+                 (IMAGE_EXT_RANK[ext(entries[cur].name)] || 9))) {
+                thumbFor[videoIdx] = imageIdx;
+                thumbRank[videoIdx] = rank;
+            }
+        }
+        for (i = 0; i < entries.length; i++) {
+            e = entries[i];
+            if (entryKind(e) !== 'image') continue;
+            var base = stem(e.name).toLowerCase(), targets = null, rank = 1;
+            if (playableByStem[base]) {
+                targets = playableByStem[base];
+            } else {
+                var m = /^(.*)[-_. ](thumb|thumbnail|poster|fanart)$/.exec(base);
+                if (m && playableByStem[m[1]]) {
+                    targets = playableByStem[m[1]];
+                    rank = THUMB_SUFFIX[m[2]];
+                }
+            }
+            if (!targets) continue;
+            hidden[i] = true;
+            for (var t = 0; t < targets.length; t++) offerThumb(targets[t], i, rank);
+        }
+        /* Subtitles: the pairing the player already made, else strict names. */
+        var paired = pairedSubs;
+        if (!paired) {
+            paired = [];
+            entries.forEach(function (en) {
+                (en.subtitles || []).forEach(function (s) { paired.push(s); });
+            });
+        }
+        if (paired.length) {
+            var pairedNames = {};
+            paired.forEach(function (s) {
+                if (s && !s.dir && !s.video && s.name)
+                    pairedNames[String(s.name).toLowerCase()] = true;
+            });
+            for (i = 0; i < entries.length; i++) {
+                e = entries[i];
+                if (!e.isDir && isSubtitle(e.name) &&
+                    pairedNames[String(e.name).toLowerCase()]) hidden[i] = true;
+            }
+        } else {
+            for (i = 0; i < entries.length; i++) {
+                e = entries[i];
+                if (e.isDir || !isSubtitle(e.name)) continue;
+                var sbase = stem(e.name).toLowerCase(), hit = !!playableByStem[sbase];
+                if (!hit) {
+                    /* "Film.en.srt": the stem continues a video's with a dot. */
+                    var dot = sbase.indexOf('.');
+                    while (!hit && dot > 0) {
+                        hit = !!playableByStem[sbase.slice(0, dot)];
+                        dot = sbase.indexOf('.', dot + 1);
+                    }
+                }
+                if (hit) hidden[i] = true;
+            }
+        }
+        var thumbKind = {};
+        Object.keys(thumbFor).forEach(function (v) { thumbKind[v] = THUMB_KIND[thumbRank[v]]; });
+        return {
+            hidden: Object.keys(hidden).map(Number).sort(function (a, b) { return a - b; }),
+            thumbFor: thumbFor,
+            thumbKind: thumbKind
+        };
+    }
+
+    /* Mark a listing in place: each playable entry gains _companionThumb
+     * (the picture entry to draw, or null) and _companionThumbKind; each
+     * matched picture/subtitle gains _isCompanion.  Callers filter on
+     * _isCompanion only when the hide setting is on — the thumbnail is
+     * used either way.  Run it on the unfiltered listing, so the picture
+     * is found even when the browser filter would hide pictures. */
+    function applyCompanions(entries, pairedSubs) {
+        var comp = companions(entries, pairedSubs), hideSet = {};
+        comp.hidden.forEach(function (i) { hideSet[i] = true; });
+        (entries || []).forEach(function (e, i) {
+            e._isCompanion = !!hideSet[i];
+            var ti = comp.thumbFor[i];
+            e._companionThumb = ti === undefined ? null : entries[ti];
+            e._companionThumbKind = ti === undefined ? null : comp.thumbKind[i];
+        });
+        return comp;
+    }
+
     var ICONS = { dir: '📁', video: '🎬', audio: '🎵', image: '📷', text: '📄', playlist: '📋', other: '▫' };
     function icon(k) { return ICONS[k] || ICONS.other; }
 
-    return { ext: ext, kind: kind, isHidden: isHidden, isPlayable: isPlayable, shown: shown, folderArt: folderArt, icon: icon };
+    return { ext: ext, kind: kind, isHidden: isHidden, isPlayable: isPlayable, shown: shown,
+             folderArt: folderArt, icon: icon, isSubtitle: isSubtitle,
+             companions: companions, applyCompanions: applyCompanions };
 })();
 
 // Ignored by the Tizen/browser build; lets Node tests drive the module.
