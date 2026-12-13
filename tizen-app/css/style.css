@@ -123,7 +123,7 @@ button:focus { outline: none; }
     border-radius: var(--r);
     padding: 64px 16px;   /* six tiles since the Servers tile: 280px leaves ~240px for a label */
     text-align: center;
-    transition: transform .15s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease;
+    transition: transform .15s ease;
     color: var(--fg);
 }
 
@@ -265,7 +265,7 @@ button:focus { outline: none; }
     padding: 18px 56px;
     font-size: 22px;
     font-weight: 500;
-    transition: border-color .15s ease, background .15s ease, color .15s ease, transform .15s ease;
+    transition: transform .15s ease;
 }
 .btn.primary {
     /* Resting primary: a faint tint + accent label, so it reads as the main
@@ -324,7 +324,6 @@ button:focus { outline: none; }
     border-bottom: 1px solid var(--border);
     display: flex;
     align-items: center;
-    transition: background .12s ease, border-left .12s ease;
     color: var(--fg);
     font-size: 22px;
 }
@@ -576,7 +575,7 @@ button:focus { outline: none; }
     font-size: 24px;
     color: var(--fg);
     display: flex; align-items: center; justify-content: center;
-    transition: border-color .15s ease, background .15s ease, transform .15s;
+    transition: transform .15s;
 }
 .ctrl.big {
     width: 96px; height: 96px;
@@ -1203,6 +1202,7 @@ html[data-bgon="1"] #view-settings { background: rgba(10, 15, 24, .94); }
     text-align: center;
     max-width: 70%;            /* leaves room for the drift below */
     animation: audio-drift 900s ease-in-out infinite;
+    will-change: transform;
 }
 /* Music can play for hours with no key pressed, and AVPlay keeps the TV's
  * own screensaver away while it plays, so the cover and text would sit
@@ -1254,6 +1254,7 @@ html[data-bgon="1"] #view-settings { background: rgba(10, 15, 24, .94); }
     z-index: 90;               /* above the views, below the toast */
     text-align: left;
     animation: mini-drift 600s ease-in-out infinite;
+    will-change: transform;
 }
 /* Same idea as audio-drift, in a smaller box: it only moves inwards from
  * its corner so it never slides off screen. */
@@ -1338,7 +1339,7 @@ html[data-bgon="1"] #view-settings { background: rgba(10, 15, 24, .94); }
     position: relative; box-sizing: border-box;
     margin: 8px; border: 1px solid var(--border); border-bottom: 1px solid var(--border);
     border-radius: 14px; background: rgba(255,255,255,.04);
-    transition: transform .12s ease, box-shadow .12s ease, background .12s ease;
+    transition: transform .12s ease;
 }
 .vm-large li:last-child, .vm-small li:last-child, .vm-tiles li:last-child { border-bottom: 1px solid var(--border); }
 .vm-large li > * + *, .vm-small li > * + *, .vm-tiles li > * + * { margin-left: 0; }
@@ -1422,7 +1423,6 @@ html[data-bgon="1"] #view-settings { background: rgba(10, 15, 24, .94); }
     background: var(--bg-card); color: var(--fg); font: inherit; font-size: 20px;
     border: 1px solid var(--border); border-radius: 999px;
     padding: 10px 28px; margin-right: 16px; cursor: pointer;
-    transition: background .12s ease, box-shadow .12s ease;
 }
 .bar-btn.focused { background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent); }
 
@@ -1852,7 +1852,7 @@ body.osd-up .sub-band-bottom { bottom: 250px; }
 .controls .ctrl:focus, .controls .ctrl.focused {
     border-color: var(--accent);
     background: var(--accent-soft);
-    box-shadow: 0 0 24px var(--accent);
+    box-shadow: 0 0 0 4px var(--accent);
     transform: scale(1.08);
 }
 .controls .ctrl.big:focus, .controls .ctrl.big.focused { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
@@ -2059,6 +2059,17 @@ html[data-view="view-player"] #global-clock { display: none; }
     color: var(--fg-mute);
     white-space: nowrap;
 }
+/* A separator between picker groups (the View menu's switch sits under
+ * one, Windows-Explorer style), and a toggle row's own tick.  The tick
+ * space is kept when off so the labels stay aligned. */
+#picker-options li.picker-sep {
+    padding: 0; margin: 8px 18px; height: 0;
+    border-top: 1px solid var(--border); cursor: default;
+}
+#picker-options li.toggle::before {
+    content: '✓ '; color: var(--accent); font-weight: 700; visibility: hidden;
+}
+#picker-options li.toggle.checked::before { visibility: visible; }
 #picker-options li.dim { opacity: .45; }
 #picker-options li.downloading { background: var(--accent-soft); }
 #picker-options li.failed .opt-status { color: var(--danger, #ff6b6b); }

@@ -229,3 +229,15 @@ test('a file that is not on a USB drive is stored under its uri, as before', fun
         'file:///opt/usr/home/owner/content/a.mkv',
         'http://192.168.1.2:8127/smb/stream?path=/opt/media/USBDriveA1/a.mkv']);
 });
+
+test('an outside write (backup restore) is seen, and a snapshot stays its own copy', function () {
+    var h = history();
+    h.markWatched('a');
+    var snap = h.snapshot();
+    h.storage.setItem(h.WATCHED_KEY, JSON.stringify({ b: 12345 }));
+    assert.strictEqual(h.isWatched('a'), false);
+    assert.strictEqual(h.isWatched('b'), true);
+    assert.strictEqual(snap.state('a').watched, true, 'snapshot taken before still says a');
+    h.markWatched('c');
+    assert.strictEqual(snap.state('c').watched, false);
+});

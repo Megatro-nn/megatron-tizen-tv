@@ -66,6 +66,13 @@ test('dot-named files stay hidden unless switched on (issue #147)', function () 
     assert.strictEqual(loadSettings({ showHidden: true }).get('showHidden'), true);
 });
 
+test('episode companion files hide unless switched off', function () {
+    assert.strictEqual(loadSettings(null).get('hideCompanions'), true);
+    assert.strictEqual(loadSettings({ hideCompanions: false }).get('hideCompanions'), false);
+    // A stored blob from before the setting existed gets the default.
+    assert.strictEqual(loadSettings({ autoPlay: false }).get('hideCompanions'), true);
+});
+
 // Megatron: the Play all / Shuffle all rows are off unless switched on.
 test('folders hide the Play all rows unless switched on (issue #174)', function () {
     assert.strictEqual(loadSettings(null).get('folderPlayRows'), false);

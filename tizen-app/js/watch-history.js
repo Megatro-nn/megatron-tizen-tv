@@ -38,14 +38,31 @@ var WatchHistory = (function () {
     function create(storage, now) {
         now = now || function () { return Date.now(); };
 
+        /* Parsed maps, keyed by the raw stored string (1.0.4): snapshot()
+         * runs on every folder listing and used to re-parse and re-fold
+         * both maps each time.  Comparing the raw string still sees a
+         * write from outside (a backup restore) on the next read. */
+        var cache = {};
         function read(key) {
+            var raw = null;
+            try { raw = storage.getItem(key); } catch (e) {}
+            var hit = cache[key];
+            if (hit && hit.raw === raw) return hit.map;
             var m;
-            try { m = JSON.parse(storage.getItem(key) || '{}') || {}; }
+            try { m = JSON.parse(raw || '{}') || {}; }
             catch (e) { return {}; }
-            return paths ? paths.foldKeys(m, key === WATCHED_KEY ? watchedTs : resumeTs) : m;
+            if (paths) m = paths.foldKeys(m, key === WATCHED_KEY ? watchedTs : resumeTs);
+            cache[key] = { raw: raw, map: m };
+            return m;
         }
         function write(key, m) {
-            try { storage.setItem(key, JSON.stringify(m)); } catch (e) {}
+            var raw = JSON.stringify(m);
+            try {
+                storage.setItem(key, raw);
+                cache[key] = { raw: raw, map: m };
+            } catch (e) {
+                delete cache[key];   /* the in-memory map no longer matches storage */
+            }
         }
         /* Drop the oldest entries once the map passes its cap. */
         function trim(m, max, tsOf) {
@@ -128,7 +145,11 @@ var WatchHistory = (function () {
         /* Read both maps once and answer from that copy while a folder is
          * drawn. */
         function snapshot() {
-            var w = read(WATCHED_KEY), r = read(RESUME_KEY);
+            /* Shallow copies: the cached maps are shared, a snapshot is not. */
+            var w = {}, r = {}, k;
+            var wm = read(WATCHED_KEY), rm = read(RESUME_KEY);
+            for (k in wm) w[k] = wm[k];
+            for (k in rm) r[k] = rm[k];
 
             /* Return { watched, progress, finished, lastTs } for uri.
              * progress is 0..1, or null if unknown; lastTs is 0 if the file

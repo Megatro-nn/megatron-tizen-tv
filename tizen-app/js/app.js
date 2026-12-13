@@ -473,6 +473,7 @@
             case 'setting-fanart':        openAppearancePicker('fanart', 'settings.fanart', FANART_KEYS, 'subtle'); break;
             case 'bar-view':              openBrowseViewPicker(); break;
             case 'setting-show-hidden':   openShowHiddenPicker(); break;
+            case 'setting-hide-companions': openHideCompanionsPicker(); break;
             case 'setting-folder-play':   openFolderPlayPicker(); break;
             case 'setting-slideshow-interval': openSlideshowPicker(); break;
             case 'setting-subtitle-size':     openSubtitlePicker('subtitleSize',     I18n.t('settings.subSize'),     SubtitleStyle.forSize());     break;
@@ -714,7 +715,7 @@
     /* config.xml owns the real version; this is only the fallback for the
      * moment before the TV hands it over (or if it never does).  A test keeps
      * the two in step. */
-    var APP_VERSION = '1.0.3';
+    var APP_VERSION = '1.0.4';
     /* About carries no QR code any more: every code lives in one place,
      * Settings > Phone & QR codes (1.0.6 test 6).  About shows the version
      * and the project address as plain text. */
@@ -790,6 +791,66 @@
         });
     }
 
+
+    /* ── Chunked browse-list rendering (1.0.4) ───────────────────────
+     * A big folder or a 10 000-channel playlist used to be built in one
+     * go, one click closure per row, before anything showed.  Now the
+     * first screenful renders at once and the rest follows in chunks
+     * between frames; one delegated click listener on the list serves
+     * every row a chunked render made (rows carry _browseClick and the
+     * render's handler is browseRowClick).  Emptying the list — every
+     * other screen does — cancels pending chunks and drops the handler
+     * (installBrowseViews' innerHTML setter). */
+    var browseRenderSeq = 0;
+    var browseRowClick = null;
+
+    function renderBrowseRows(ul, count, buildRow, focusIndex, onFirst, onChunk, onDone) {
+        var seq = ++browseRenderSeq;
+        var first = Math.min(count, Math.max(60, (focusIndex || 0) + 1));
+        var made = 0;
+        function chunk(limit) {
+            var frag = document.createDocumentFragment();
+            var rows = [];
+            while (made < limit) {
+                var li = buildRow(made);
+                li._browseClick = true;
+                frag.appendChild(li);
+                rows.push(li);
+                made++;
+            }
+            ul.appendChild(frag);
+            return rows;
+        }
+        var firstRows = chunk(first);
+        if (onFirst) onFirst(firstRows);
+        if (made >= count) { if (onDone) onDone(); return; }
+        (function more() {
+            setTimeout(function () {
+                if (seq !== browseRenderSeq) return;   /* list replaced meanwhile */
+                var rows = chunk(Math.min(count, made + 100));
+                UI.addBrowseRows(rows);
+                if (onChunk) onChunk(rows);
+                if (made < count) more();
+                else if (onDone) onDone();
+            }, 0);
+        })();
+    }
+
+    /* Columns a view actually shows.  The length and seen spans stay in
+     * every view: the info bar under the list reads them even where the
+     * CSS hides them.  Changing view re-lists the folder, so rows never
+     * need a column they weren't built with. */
+    function browseColumns(view) {
+        return {
+            cc:     view === 'large' || view === 'tiles',
+            date:   view === 'details',
+            type:   view === 'details',
+            size:   view === 'details',
+            sub:    view === 'tiles',
+            pbar:   view === 'large' || view === 'small' || view === 'tiles'
+        };
+    }
+
     function listInto(dir, focusUri, barFocus) {
         if (!dir) return;
         state.browseDir = dir;
@@ -812,9 +873,18 @@
             var artName = FileTypes.folderArt(entries.map(function (e) { return e.isDir ? '' : e.name; }));
             var art = null;
             entries.forEach(function (e) { if (!e.isDir && e.name === artName) art = e.uri; });
+            /* Episode companions, matched on the unfiltered listing so the
+             * thumbnail is found even when the filter hides pictures; the
+             * matched files themselves leave the list only when the
+             * universal hide switch is on.  Pairing comes off the entries
+             * (Browser.listDir hung each video's subtitles on it). */
+            FileTypes.applyCompanions(entries);
+            var allEntries = entries;   // fanart lookup still sees hidden companions
             var filter = Settings.get('browseFilter'), showHidden = Settings.get('showHidden');
+            var hideCompanions = Settings.get('hideCompanions');
             entries = entries.filter(function (e) {
-                return (showHidden || !FileTypes.isHidden(e.name)) && FileTypes.shown(filter, e.kind);
+                return (showHidden || !FileTypes.isHidden(e.name)) && FileTypes.shown(filter, e.kind) &&
+                       !(hideCompanions && e._isCompanion);
             });
             sortBrowseEntries(entries);
             // Ordered list of playable media in this folder — the playlist
@@ -845,11 +915,62 @@
 
             var focus = null, rows = [];   // rows whose duration is still unknown
             var view = browseViewCode();
+            var cols = browseColumns(view);
             applyBrowseView(ul, view);
             updateBrowseCount(entries);
-            findFolderFanart(dir, entries);
-            entries.forEach(function (e) {
+            findFolderFanart(dir, allEntries);
+            if (!entries.length) {
+                ul.innerHTML = '<li><span class="icon">i</span><span class="name">' + escapeHtml(I18n.t('browse.empty')) + '</span></li>';
+                UI.focusInList(ul, null);
+                return;
+            }
+            var focusIndex = -1;
+            if (focusUri) for (var fi = 0; fi < entries.length; fi++)
+                if (entries[fi].uri === focusUri) { focusIndex = fi; break; }
+            /* Play all / Shuffle all on top when there are subfolders to
+             * take along (issue #159); focus stays on the first entry. */
+            if (entries.some(function (e) { return e.isDir; }))
+                FolderPlay.addRows(ul, null, dir, usbMusic, function (tracks) {
+                    playFromList('browse', tracks, 0, dir);
+                });
+            browseRowClick = function (li) {
+                var e = li._entry;
+                if (!e) return;
+                switch (e.kind) {
+                    case 'dir':
+                        listInto(e.file); return;
+                    case 'video': case 'audio':
+                        var idx = playlist.findIndex(function (p) { return p.uri === e.uri; });
+                        playFromList('browse', playlist, idx >= 0 ? idx : 0, dir);
+                        return;
+                    case 'image':
+                        state.view = 'viewer';
+                        Viewer.openImage(pictures,
+                            pictures.findIndex(function (p) { return p.uri === e.uri; }), backHere(e.uri));
+                        return;
+                    case 'text':
+                        state.view = 'viewer';
+                        Viewer.openText({ title: e.name, src: e.file, size: e.size }, backHere(e.uri));
+                        return;
+                    case 'playlist':
+                        openPlaylist({
+                            title:   e.name,
+                            read:    function (cb) { Browser.readHead(e.file, MAX_PLAYLIST_BYTES, cb); },
+                            resolve: function (ref) { return Playlist.resolveUrl(ref, e.uri); },
+                            // A local HLS manifest: what the browser always did with it.
+                            playAsStream: function () {
+                                playFromList('browse', [{ uri: e.uri, title: e.name, file: e.file }], 0, dir);
+                            },
+                            back:    backHere(e.uri)
+                        });
+                        return;
+                }
+                UI.toast(I18n.t('browse.cantOpen'));
+            };
+            renderBrowseRows(ul, entries.length, function (i) {
+                var e = entries[i];
                 var li = document.createElement('li');
+                li._entry = e;
                 li.dataset.uri = e.uri || '';
                 li.dataset.dir = e.isDir ? '1' : '0';
                 var seen = e.playable ? hist.state(e.uri) : null;
@@ -861,30 +982,31 @@
                 // Percent watched: its own bar and badge, so a long (two-line) name can't clip it.
                 var pct = (seen && seen.progress !== null && !watched) ? Math.round(seen.progress * 100) : null;
                 if (pct !== null) li.classList.add('has-progress');
-                var subBadge = (e.subtitles && e.subtitles.length)
-                    ? '<span class="meta">CC ×' + e.subtitles.length + '</span>'
+                var subBadge = (cols.cc && e.subtitles && e.subtitles.length)
+                    ? '<span class="meta c-cc">CC ×' + e.subtitles.length + '</span>'
                     : '';
                 // Show the cached duration, if any; fillLengths() probes the others.
                 var media = e.playable ? MediaInfo.get(e) : null;
                 var length = media ? media.dur : null;
-                var dateTxt = fmtDate(e.mtime), typeTxt = typeText(e);
-                var sizeTxt = e.isDir ? '' : Browser.humanSize(e.size);
+                var dateTxt = cols.date || cols.sub ? fmtDate(e.mtime) : '';
+                var typeTxt = cols.type || cols.sub ? typeText(e) : '';
+                var sizeTxt = (cols.size || cols.sub) && !e.isDir ? Browser.humanSize(e.size) : '';
                 var lenTxt  = (e.playable && length) ? fmtLength(length) : '';
                 var seenTxt = watched ? '✓' : (seen && seen.progress !== null ? Math.round(seen.progress * 100) + '%' : '');
-                // Every view gets every column; the CSS of the chosen view
-                // decides which ones show (css: .vm-details, .vm-large …).
+                /* Only the columns this view shows (browseColumns); the
+                 * length/seen spans stay for the info bar. */
                 li.innerHTML =
                     watchedIcon(watched, e.kind) +
                     '<span class="name">' + escapeHtml(e.name) + '</span>' +
                     (e.isDir ? '<span class="fav-mark">♥</span>' : '') +
-                    subBadge.replace('class="meta"', 'class="meta c-cc"') +
-                    '<span class="meta c-date">' + escapeHtml(dateTxt) + '</span>' +
-                    '<span class="meta c-type">' + escapeHtml(typeTxt) + '</span>' +
+                    subBadge +
+                    (cols.date ? '<span class="meta c-date">' + escapeHtml(dateTxt) + '</span>' : '') +
+                    (cols.type ? '<span class="meta c-type">' + escapeHtml(typeTxt) + '</span>' : '') +
                     '<span class="meta length">' + lenTxt + '</span>' +
-                    '<span class="meta c-size">' + escapeHtml(sizeTxt) + '</span>' +
+                    (cols.size ? '<span class="meta c-size">' + escapeHtml(sizeTxt) + '</span>' : '') +
                     '<span class="meta c-seen">' + seenTxt + '</span>' +
-                    '<span class="meta c-sub">' + escapeHtml([typeTxt, sizeTxt, dateTxt].filter(Boolean).join('  ·  ')) + '</span>' +
-                    (pct !== null ? '<span class="pbar"><i style="width:' + pct + '%"></i></span><span class="pct">' + pct + '%</span>' : '');
+                    (cols.sub ? '<span class="meta c-sub">' + escapeHtml([typeTxt, sizeTxt, dateTxt].filter(Boolean).join('  ·  ')) + '</span>' : '') +
+                    (cols.pbar && pct !== null ? '<span class="pbar"><i style="width:' + pct + '%"></i></span><span class="pct">' + pct + '%</span>' : '');
                 li._meta = { name: e.name, isDir: e.isDir, kind: e.kind, size: e.size, mtime: e.mtime };
                 // Clean line icons instead of emoji (a ✓ stays for watched files).
                 if (!watched) {
@@ -894,6 +1016,19 @@
                 // A folder may carry a poster; looked for when its tile scrolls into sight.
                 if (e.isDir && (view === 'large' || view === 'small' || view === 'tiles')) {
                     li._dirFile = e.file; li._dirKey = e.fullPath;
+                    li.firstChild.classList.add('has-thumb');
+                }
+                /* An episode's own picture stands in for the video in the
+                 * icon views, whether or not companion files are hidden.
+                 * A poster is portrait, so it fits whole; a thumb/exact
+                 * picture is a still and fills the tile. */
+                if (e._companionThumb && e._companionThumb.uri &&
+                    (view === 'large' || view === 'small' || view === 'tiles')) {
+                    var ct = e._companionThumb;
+                    li.dataset.thumb = ct.uri;
+                    li.dataset.thumbKey = copyKey(ct.uri, ct.size, ct.mtime ? +ct.mtime : 0);
+                    li.dataset.thumbSize = ct.size || 0;
+                    if (e._companionThumbKind === 'poster') li.firstChild.classList.add('contain');
                     li.firstChild.classList.add('has-thumb');
                 }
                 // Photos get a real thumbnail in the icon views, loaded as they scroll into sight.
@@ -906,56 +1041,19 @@
                 }
                 if (e.isDir) markFavoriteRow(li, usbFavorite(e.file, e.name));
                 else if (e.playable && !media) rows.push({ entry: e, li: li });
-                li.addEventListener('click', function () {
-                    switch (e.kind) {
-                        case 'dir':
-                            listInto(e.file); return;
-                        case 'video': case 'audio':
-                            var idx = playlist.findIndex(function (p) { return p.uri === e.uri; });
-                            playFromList('browse', playlist, idx >= 0 ? idx : 0, dir);
-                            return;
-                        case 'image':
-                            state.view = 'viewer';
-                            Viewer.openImage(pictures,
-                                pictures.findIndex(function (p) { return p.uri === e.uri; }), backHere(e.uri));
-                            return;
-                        case 'text':
-                            state.view = 'viewer';
-                            Viewer.openText({ title: e.name, src: e.file, size: e.size }, backHere(e.uri));
-                            return;
-                        case 'playlist':
-                            openPlaylist({
-                                title:   e.name,
-                                read:    function (cb) { Browser.readHead(e.file, MAX_PLAYLIST_BYTES, cb); },
-                                resolve: function (ref) { return Playlist.resolveUrl(ref, e.uri); },
-                                // A local HLS manifest: what the browser always did with it.
-                                playAsStream: function () {
-                                    playFromList('browse', [{ uri: e.uri, title: e.name, file: e.file }], 0, dir);
-                                },
-                                back:    backHere(e.uri)
-                            });
-                            return;
-                    }
-                    UI.toast(I18n.t('browse.cantOpen'));
-                });
-                ul.appendChild(li);
-                if (focusUri && e.uri === focusUri) focus = li;
+                if (i === focusIndex) focus = li;
+                return li;
+            }, focusIndex, function (firstRows) {
+                markNowPlayingRows(firstRows);
+                UI.focusInList(ul, focus || firstRows[0]);
+                if (barFocus) { var bb = document.getElementById(barFocus); if (bb) UI.focusOn(bb); }
+                watchBrowseThumbs(ul);
+            }, function (chunkRows) {
+                markNowPlayingRows(chunkRows);
+                watchBrowseThumbs(ul, chunkRows);
+            }, function () {
+                fillLengths(rows);
             });
-            if (!ul.children.length)
-                ul.innerHTML = '<li><span class="icon">i</span><span class="name">' + escapeHtml(I18n.t('browse.empty')) + '</span></li>';
-            // Play all / Shuffle all on top when there are subfolders to
-            // take along (issue #159); focus stays on the first entry.
-            if (entries.some(function (e) { return e.isDir; })) {
-                focus = focus || ul.firstElementChild;
-                FolderPlay.addRows(ul, ul.firstElementChild, dir, usbMusic, function (tracks) {
-                    playFromList('browse', tracks, 0, dir);
-                });
-            }
-            markNowPlaying();
-            UI.focusInList(ul, focus);
-            if (barFocus) { var bb = document.getElementById(barFocus); if (bb) UI.focusOn(bb); }
-            watchBrowseThumbs(ul);
-            fillLengths(rows);
         });
     }
 
@@ -1011,10 +1109,19 @@
         var desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
         if (!desc || !desc.set) return;
         ul.__megatronViews = true;
+        /* One click listener for every chunked-render row (1.0.4).  Rows
+         * other screens built keep their own listeners and no flag. */
+        ul.addEventListener('click', function (ev) {
+            var li = ev.target;
+            while (li && li !== ul && li.tagName !== 'LI') li = li.parentNode;
+            if (li && li !== ul && li._browseClick && browseRowClick) browseRowClick(li);
+        });
         Object.defineProperty(ul, 'innerHTML', {
             configurable: true,
             get: function () { return desc.get.call(this); },
             set: function (v) {
+                browseRenderSeq++;        /* pending row chunks are stale */
+                browseRowClick = null;
                 this.className = this.className.replace(/\bvm-\S+/g, '').replace(/\s+$/, '');
                 var head = document.getElementById('browse-head');
                 if (head) head.classList.remove('on');
@@ -1362,7 +1469,15 @@
 
     /* An <img> exists only while its tile is on (or near) the screen, so a
      * folder of big photos doesn't fill the TV's memory. */
-    function watchBrowseThumbs(ul) {
+    /* addedRows: a later chunk of the same listing — observe just those,
+     * keeping the observer (and poster queue) the first chunk set up. */
+    function watchBrowseThumbs(ul, addedRows) {
+        if (addedRows && thumbObs) {
+            for (var a = 0; a < addedRows.length; a++)
+                if (addedRows[a].dataset.thumb || addedRows[a].dataset.dir === '1')
+                    thumbObs.observe(addedRows[a]);
+            return;
+        }
         if (thumbObs) { try { thumbObs.disconnect(); } catch (e) {} thumbObs = null; }
         posterQueue = [];
         if (typeof IntersectionObserver === 'undefined') return;
@@ -1667,7 +1782,7 @@
     }
 
     /* ── Network shares (SMB, WebDAV, DLNA) use the same views and sort ── */
-    var remoteRelist = null, remoteBar = null;
+    var remoteRelist = null, remoteBar = null, remoteUl = null;
     window.RemoteViews = {
         sort: function (entries, kindFn) {
             entries.forEach(function (e) {
@@ -1678,6 +1793,7 @@
         },
         begin: function (ul, entries, rerender) {
             remoteRelist = rerender;
+            remoteUl = ul;
             applyBrowseView(ul, browseViewCode());
             updateBrowseCount(entries);
         },
@@ -1686,21 +1802,36 @@
             var name = e.name || e.title || '';
             var sizeTxt = (!e.isDir && e.size) ? Browser.humanSize(e.size) : '';
             var typeTxt = typeText({ name: name, isDir: e.isDir });
+            var cols = browseColumns(browseViewCode());
             li.innerHTML =
                 '<span class="icon">' + kindIconSvg(kind) + '</span>' +
                 '<span class="name">' + escapeHtml(name) + '</span>' +
                 (e.isDir ? '<span class="fav-mark">♥</span>' : '') +
-                (opts.cc ? '<span class="meta c-cc">CC ×' + opts.cc + '</span>' : '') +
-                '<span class="meta c-date"></span>' +
-                '<span class="meta c-type">' + escapeHtml(typeTxt) + '</span>' +
+                (cols.cc && opts.cc ? '<span class="meta c-cc">CC ×' + opts.cc + '</span>' : '') +
+                (cols.date ? '<span class="meta c-date"></span>' : '') +
+                (cols.type ? '<span class="meta c-type">' + escapeHtml(typeTxt) + '</span>' : '') +
                 '<span class="meta length">' + escapeHtml(opts.len || '') + '</span>' +
-                '<span class="meta c-size">' + escapeHtml(sizeTxt) + '</span>' +
+                (cols.size ? '<span class="meta c-size">' + escapeHtml(sizeTxt) + '</span>' : '') +
                 '<span class="meta c-seen"></span>' +
-                '<span class="meta c-sub">' + escapeHtml([typeTxt, sizeTxt, opts.len || ''].filter(Boolean).join('  ·  ')) + '</span>';
+                (cols.sub ? '<span class="meta c-sub">' + escapeHtml([typeTxt, sizeTxt, opts.len || ''].filter(Boolean).join('  ·  ')) + '</span>' : '');
             li.firstChild.classList.add('k-' + kind);
             li._meta = { name: name, isDir: !!e.isDir, kind: kind, size: e.size || 0, mtime: null };
+            /* A picture for this row — an episode's companion picture, or
+             * the photo itself — through the same lazy thumbnail pipeline
+             * the USB list uses.  opts.thumb: { uri, size, mtime, contain }. */
+            var view = browseViewCode();
+            if (opts.thumb && opts.thumb.uri &&
+                (view === 'large' || view === 'small' || view === 'tiles')) {
+                li.dataset.thumb = opts.thumb.uri;
+                li.dataset.thumbKey = copyKey(opts.thumb.uri, opts.thumb.size,
+                                              opts.thumb.mtime ? +opts.thumb.mtime : 0);
+                li.dataset.thumbSize = opts.thumb.size || 0;
+                if (opts.thumb.contain) li.firstChild.classList.add('contain');
+                li.firstChild.classList.add('has-thumb');
+            }
         },
         end: function () {
+            if (remoteUl) watchBrowseThumbs(remoteUl);
             if (!remoteBar) return;
             var b = document.getElementById(remoteBar); remoteBar = null;
             if (b) UI.focusOn(b);
@@ -1745,10 +1876,23 @@
 
     function openBrowseViewPicker() {
         pickerSetting = 'browseView';
-        openPicker(I18n.t('settings.browseView'),
-            BROWSE_VIEWS.map(function (v) { return { code: v, name: I18n.t(VIEW_KEYS[v]) }; }),
+        /* The view modes, then — under a separator, like Windows
+         * Explorer's View menu — the universal hide-companions switch.
+         * Toggling it here changes it everywhere, Settings included. */
+        var opts = BROWSE_VIEWS.map(function (v) { return { code: v, name: I18n.t(VIEW_KEYS[v]) }; });
+        opts.push({ separator: true });
+        opts.push({ code: 'hideCompanions', toggle: true,
+                    checked: !!Settings.get('hideCompanions'),
+                    name: I18n.t('settings.hideCompanions') });
+        openPicker(I18n.t('settings.browseView'), opts,
             browseViewCode(), function (val) {
-                Settings.set('browseView', val);
+                if (val === 'hideCompanions') {
+                    Settings.set('hideCompanions', !Settings.get('hideCompanions'));
+                    UI.toast(I18n.t('toast.setTo', I18n.t('settings.hideCompanions'),
+                                    I18n.t(Settings.get('hideCompanions') ? 'common.on' : 'common.off')));
+                } else {
+                    Settings.set('browseView', val);
+                }
                 relistBrowse('bar-view');
             });
     }
@@ -2175,17 +2319,25 @@
 
         if (grouped && pv.group === null && !query) {
             state.listBack = pv.src.back;
-            groups.forEach(function (g) {
+            var groupFocus = -1;
+            groups.forEach(function (g, gi) { if (focusUri === 'group:' + g.name) groupFocus = gi; });
+            browseRowClick = function (li) { pv.group = li._group; renderPlaylist(); };
+            renderBrowseRows(ul, groups.length, function (i) {
+                var g = groups[i];
                 var li = document.createElement('li');
+                li._group = g.name;
                 li.dataset.dir = '1';
                 li.dataset.playlist = '1';
                 li.innerHTML = '<span class="icon">📁</span>' +
                                '<span class="name">' + escapeHtml(groupName(g.name)) + '</span>' +
                                '<span class="meta">' + g.count + '</span>';
-                li.addEventListener('click', function () { pv.group = g.name; renderPlaylist(); });
-                ul.appendChild(li);
-                if (focusUri === 'group:' + g.name) focus = li;
-            });
+                if (i === groupFocus) focus = li;
+                return li;
+            }, groupFocus, function (firstRows) {
+                markNowPlayingRows(firstRows);
+                if (keepFocus) UI.refreshFocusables();
+                else UI.focusInList(ul, focus);
+            }, function (chunkRows) { markNowPlayingRows(chunkRows); }, null);
         } else {
             // Back clears the filter before it leaves the group or the list.
             state.listBack = query ? clearPlaylistFilter
@@ -2205,9 +2357,26 @@
             if (!items.length) {
                 ul.innerHTML = '<li data-playlist="1"><span class="icon">i</span><span class="name">' +
                                escapeHtml(I18n.t('playlist.noMatches', pv.filter.trim())) + '</span></li>';
+                markNowPlaying();
+                if (keepFocus) UI.refreshFocusables();
+                else UI.focusInList(ul, focus);
+                return;
             }
-            items.forEach(function (e, i) {
+            /* Saved marks from one read of the saved list, not one
+             * localStorage parse per channel (1.0.4). */
+            var savedUrls = {};
+            SavedStreams.list().forEach(function (sv) { savedUrls[sv.url] = true; });
+            var itemFocus = -1;
+            if (focusUri) for (var ii = 0; ii < items.length; ii++)
+                if (items[ii].uri === focusUri) { itemFocus = ii; break; }
+            browseRowClick = function (li) {
+                state.listBack = null;
+                playFromList('playlist', items, li._itemIndex, null);
+            };
+            renderBrowseRows(ul, items.length, function (i) {
+                var e = items[i];
                 var li = document.createElement('li');
+                li._itemIndex = i;
                 li.dataset.playlist = '1';
                 li.dataset.uri = e.uri;
                 li.dataset.channel = e.title;
@@ -2216,19 +2385,19 @@
                                '<span class="name">' + escapeHtml(e.title) + '</span>' +
                                (query && grouped ? '<span class="meta">' + escapeHtml(groupName(e.group)) + '</span>' : '') +
                                '<span class="saved-mark">★</span>';
-                li.classList.toggle('is-saved', !!SavedStreams.findByUrl(e.uri));
-                li.addEventListener('click', function () {
-                    state.listBack = null;
-                    playFromList('playlist', items, i, null);
-                });
-                ul.appendChild(li);
-                if (focusUri && e.uri === focusUri) focus = li;
-            });
+                li.classList.toggle('is-saved', !!savedUrls[e.uri]);
+                if (i === itemFocus) focus = li;
+                return li;
+            }, itemFocus, function (firstRows) {
+                markNowPlayingRows(firstRows);
+                loadLogos(ul);
+                if (keepFocus) UI.refreshFocusables();
+                else UI.focusInList(ul, focus);
+            }, function (chunkRows) {
+                markNowPlayingRows(chunkRows);
+                loadLogos(ul, chunkRows);
+            }, null);
         }
-        markNowPlaying();
-        loadLogos(ul);
-        if (keepFocus) UI.refreshFocusables();
-        else UI.focusInList(ul, focus);
     }
 
     /* The playlist filter (issue #122): what's typed matches anywhere in a
@@ -2308,7 +2477,13 @@
      * loaded, and for good when it can't, the row keeps its plain icon. */
     var logoObserver = null;
     var LOGOS_WITHOUT_OBSERVER = 40;
-    function loadLogos(ul) {
+    function loadLogos(ul, addedRows) {
+        if (addedRows) {
+            if (!logoObserver) return;
+            for (var a = 0; a < addedRows.length; a++)
+                if (addedRows[a].dataset.logo) logoObserver.observe(addedRows[a]);
+            return;
+        }
         var rows = ul.querySelectorAll('li[data-logo]');
         if (!rows.length) return;
         if (typeof IntersectionObserver === 'undefined') {
@@ -2994,8 +3169,10 @@
     }
     /* ♪ on the row of whatever plays on in the background. */
     function markNowPlaying() {
+        markNowPlayingRows(document.querySelectorAll('#browse-list li[data-uri]'));
+    }
+    function markNowPlayingRows(rows) {
         var uri = state.background ? state.playingUri : null;
-        var rows = document.querySelectorAll('#browse-list li[data-uri]');
         for (var i = 0; i < rows.length; i++)
             rows[i].classList.toggle('now-playing', !!uri && rows[i].dataset.uri === uri);
     }
@@ -3396,6 +3573,7 @@
         document.getElementById('setting-background-value').textContent  = I18n.t(BG_KEYS[appearanceCode('background', BG_KEYS, 'default')]);
         document.getElementById('setting-fanart-value').textContent      = I18n.t(FANART_KEYS[appearanceCode('fanart', FANART_KEYS, 'subtle')]);
         document.getElementById('setting-show-hidden-value').textContent   = I18n.t(Settings.get('showHidden') ? 'common.on' : 'common.off');
+        document.getElementById('setting-hide-companions-value').textContent = I18n.t(Settings.get('hideCompanions') ? 'common.on' : 'common.off');
         document.getElementById('setting-folder-play-value').textContent   = I18n.t(Settings.get('folderPlayRows') ? 'common.on' : 'common.off');
         document.getElementById('setting-network-value').textContent       = networkLevelName(NetworkAccess.level());
         document.getElementById('setting-slideshow-interval-value').textContent = slideshowName(Settings.get('slideshowSeconds'));
@@ -3518,8 +3696,20 @@
      * release tail, the language meta) when the caller supplies them. */
     function pickerRow(opt, currentValue, onPick, keepOpen) {
         var li = document.createElement('li');
+        /* A separator is scenery, not a row: no cursor stop, no click. */
+        if (opt.separator) {
+            li.className = 'picker-sep';
+            li.setAttribute('aria-hidden', 'true');
+            return li;
+        }
         li.tabIndex = 0;
         if (opt.code === currentValue) li.classList.add('active');
+        /* A toggle row (the View menu's hide-companions switch) carries
+         * its own tick, independent of the list's current value. */
+        if (opt.toggle) {
+            li.classList.add('toggle');
+            if (opt.checked) li.classList.add('checked');
+        }
         if (opt.badge) {
             var b = document.createElement('span');
             b.className = 'opt-badge';
@@ -3758,6 +3948,20 @@
             Settings.set('showHidden', val === 'on');
             refreshSettingsValues();
             UI.toast(I18n.t('toast.setTo', I18n.t('settings.showHidden'), I18n.t(val === 'on' ? 'common.on' : 'common.off')));
+        });
+    }
+    /* Episode companion files (picture + subtitles next to a video): the
+     * same universal switch the folder's View menu toggles. */
+    function openHideCompanionsPicker() {
+        pickerSetting = 'hideCompanions';
+        var cur = Settings.get('hideCompanions') ? 'on' : 'off';
+        openPicker(I18n.t('settings.hideCompanions'), [
+            { code: 'on',  name: I18n.t('companions.onOption') },
+            { code: 'off', name: I18n.t('companions.offOption') }
+        ], cur, function (val) {
+            Settings.set('hideCompanions', val === 'on');
+            refreshSettingsValues();
+            UI.toast(I18n.t('toast.setTo', I18n.t('settings.hideCompanions'), I18n.t(val === 'on' ? 'common.on' : 'common.off')));
         });
     }
     /* The Play all / Shuffle all rows on top of a folder (issue #174). */
@@ -4609,7 +4813,7 @@
     var SECTION_KEYS = {
         'grp-playback':   ['resumeMode', 'autoPlay', 'repeatMode', 'shuffle', 'aspectMode',
                            'timeMode', 'skipShort', 'skipLong', 'startScreen', 'recentHistory',
-                           'browseFilter', 'showHidden', 'folderPlayRows', 'slideshowSeconds'],
+                           'browseFilter', 'showHidden', 'hideCompanions', 'folderPlayRows', 'slideshowSeconds'],
         'grp-subtitles':  ['audioLang', 'subtitleLang', 'subtitleLang2', 'subDownloadLang',
                            'subdlKey', 'subsourceKey', 'subtitleSize', 'subtitleFont',
                            'subtitleColor', 'subtitleWeight', 'subtitlePosition', 'subtitleBg',

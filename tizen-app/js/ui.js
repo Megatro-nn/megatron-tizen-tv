@@ -9,6 +9,18 @@ var UI = (function () {
     var currentView = null;
     var focusable = [];
     var focusIdx  = 0;
+    /* Cached focusable list (1.0.4): rebuilding it on every arrow press
+     * meant a querySelectorAll plus an offsetParent layout read per row,
+     * which is the lag felt holding Down in a big folder.  The list is
+     * rebuilt by refreshFocusables() — every render/overlay path already
+     * calls it — and moveFocus() only re-checks that the scope (view or
+     * overlay) is still the one the cache was built for. */
+    var focusableScope = null;
+    var focusableValid = false;
+    var focusedEl = null;
+    /* Browse-list fast path state, measured once per refresh. */
+    var browseRows = [], browseStart = -1, browseCols = 1, browsePrefix = 0;
+    var scrollCacheParent = null, scrollCacheList = null;
 
     var FOCUSABLE_SELECTOR =
         'button, input, [tabindex="0"], .tile, .ctrl, .preset, ' +
@@ -51,6 +63,7 @@ var UI = (function () {
     }
 
     function clearFocus() {
+        if (focusedEl) { focusedEl.classList.remove('focused'); focusedEl = null; return; }
         var prev = document.querySelectorAll('.focused');
         for (var p = 0; p < prev.length; p++) prev[p].classList.remove('focused');
     }
@@ -66,27 +79,92 @@ var UI = (function () {
         return null;
     }
 
+    function currentScope() {
+        var picker    = document.getElementById('picker');
+        var trackMenu = document.getElementById('track-menu');
+        var errorOv   = document.getElementById('error-overlay');
+        if (picker    && !picker.classList.contains('hidden'))    return picker;
+        if (errorOv   && !errorOv.classList.contains('hidden'))   return errorOv;
+        if (trackMenu && !trackMenu.classList.contains('hidden')) return trackMenu;
+        return currentView;
+    }
+
     function refreshFocusables() {
         /* Scope focusables to whichever modal/overlay is currently visible,
          * falling back to currentView for the normal case.  Without this the
          * picker (#picker) and other body-level overlays would never appear
          * in the focusable list because currentView.querySelectorAll can't
          * reach them. */
-        var picker    = document.getElementById('picker');
-        var trackMenu = document.getElementById('track-menu');
-        var errorOv   = document.getElementById('error-overlay');
-
-        var scope = currentView;
-        if (picker    && !picker.classList.contains('hidden'))    scope = picker;
-        else if (errorOv   && !errorOv.classList.contains('hidden')) scope = errorOv;
-        else if (trackMenu && !trackMenu.classList.contains('hidden')) scope = trackMenu;
-
+        var scope = currentScope();
+        focusableScope = scope;
+        focusableValid = true;
         focusable = scope
             ? Array.prototype.slice.call(scope.querySelectorAll(FOCUSABLE_SELECTOR))
             : [];
         focusable = focusable.filter(function (el) {
             return !el.classList.contains('hidden') && el.offsetParent !== null;
         });
+        measureBrowse();
+    }
+
+    /* The cached list, rebuilt only if the scope changed under us (an
+     * overlay opened or closed without a refresh call) or the focused
+     * element left the document. */
+    function ensureFocusables() {
+        if (!focusableValid || focusableScope !== currentScope() ||
+            (focusedEl && document.contains && !document.contains(focusedEl)))
+            refreshFocusables();
+    }
+
+    /* Rows of #browse-list within the focusable list, and the grid column
+     * count, measured once here so an arrow press is index arithmetic.
+     * Full-width folder-play bars above the tiles are a prefix the grid
+     * maths must not cross; moves touching them use the geometric search. */
+    function measureBrowse() {
+        browseRows = []; browseStart = -1; browseCols = 1; browsePrefix = 0;
+        for (var i = 0; i < focusable.length; i++) {
+            var el = focusable[i];
+            if (el.tagName === 'LI' && el.parentNode && el.parentNode.id === 'browse-list') {
+                if (browseStart < 0) browseStart = i;
+                browseRows.push(el);
+            }
+        }
+        if (!browseRows.length) return;
+        /* Rows must be one contiguous run for index maths to be sound. */
+        if (browseStart + browseRows.length > focusable.length ||
+            focusable[browseStart + browseRows.length - 1] !== browseRows[browseRows.length - 1]) {
+            browseRows = []; browseStart = -1; return;
+        }
+        while (browsePrefix < browseRows.length &&
+               browseRows[browsePrefix].classList.contains('folder-play')) browsePrefix++;
+        var list = browseRows[0].parentNode;
+        if (!/\bvm-(large|small|tiles)\b/.test(list.className)) return;
+        var first = browseRows[browsePrefix];
+        if (!first) return;
+        var top = first.offsetTop, cols = 0;
+        for (var j = browsePrefix; j < browseRows.length; j++) {
+            if (browseRows[j].offsetTop !== top) break;
+            cols++;
+        }
+        browseCols = Math.max(1, cols);
+    }
+
+    /* Rows appended by a chunked render join the cache in place, so the
+     * next arrow press doesn't pay a full rebuild.  Only sound while the
+     * browse rows are the tail of the focusable list; otherwise the cache
+     * is dropped and the next press rebuilds it. */
+    function addBrowseRows(rows) {
+        if (!rows || !rows.length) return;
+        if (!focusableValid || focusableScope !== currentScope() ||
+            browseStart < 0 || browseStart + browseRows.length !== focusable.length) {
+            focusableValid = false;
+            return;
+        }
+        for (var i = 0; i < rows.length; i++) {
+            focusable.push(rows[i]);
+            browseRows.push(rows[i]);
+        }
+        measureBrowse();
     }
 
     function focusOn(el) {
@@ -95,6 +173,7 @@ var UI = (function () {
         // class doesn't leak across overlays.
         clearFocus();
         el.classList.add('focused');
+        focusedEl = el;
         // Leaving a text field takes the on-screen keyboard down with it.  A
         // list row can't hold DOM focus itself, so without this the field
         // kept it (and the keyboard) while the cursor was visibly on a row,
@@ -119,9 +198,16 @@ var UI = (function () {
         // its section group, and the thing that scrolls is .settings-content
         // further up (1.0.6 test 4).
         var list = null;
-        for (var a = el.parentNode; a && a.nodeType === 1 && a !== document.body; a = a.parentNode) {
-            var oy = getComputedStyle(a).overflowY;
-            if (/auto|scroll/.test(oy) && a.scrollHeight > a.clientHeight) { list = a; break; }
+        if (scrollCacheParent === el.parentNode) {
+            list = scrollCacheList;
+            if (list && !(list.scrollHeight > list.clientHeight)) list = null;
+        } else {
+            for (var a = el.parentNode; a && a.nodeType === 1 && a !== document.body; a = a.parentNode) {
+                var oy = getComputedStyle(a).overflowY;
+                if (/auto|scroll/.test(oy) && a.scrollHeight > a.clientHeight) { list = a; break; }
+            }
+            scrollCacheParent = el.parentNode;
+            scrollCacheList = list;
         }
         if (list) {
             var top = el.getBoundingClientRect().top - list.getBoundingClientRect().top
@@ -148,6 +234,43 @@ var UI = (function () {
         return Math.round(Math.max(0, Math.min(t, content - view)));
     }
 
+    /* Target row index for an arrow move inside #browse-list: a row
+     * index, -1 when the geometric search would certainly find nothing,
+     * or null to fall through to it (edges that leave the list,
+     * folder-play bars).  Pure, so tests can pin the edge behaviour. */
+    function browseTarget(idx, n, cols, prefix, dir) {
+        if (cols <= 1) {
+            if (dir === 'down') return idx + 1 < n ? idx + 1 : -1;
+            if (dir === 'up')   return idx > 0 ? idx - 1 : null;
+            return -1;          /* full-width rows: nothing left or right */
+        }
+        if (idx < prefix) return null;
+        var rel = idx - prefix, count = n - prefix;
+        var row = Math.floor(rel / cols);
+        var lastRow = Math.floor((count - 1) / cols);
+        if (dir === 'left')  return rel === 0 ? null : idx - 1;
+        if (dir === 'right') return idx + 1 >= n ? -1 : idx + 1;
+        if (dir === 'down') {
+            if (row >= lastRow) return -1;
+            /* Into a short last row, land on its last tile when the column
+             * has no tile there — where the geometric search landed. */
+            return Math.min(idx + cols, n - 1);
+        }
+        return row === 0 ? null : idx - cols;   /* up: row 0 leaves the list */
+    }
+
+    function browseFastMove(current, dir) {
+        if (!browseRows.length || current.tagName !== 'LI' ||
+            !current.parentNode || current.parentNode.id !== 'browse-list') return null;
+        var idx = focusable.indexOf(current) - browseStart;
+        if (idx < 0 || idx >= browseRows.length || browseRows[idx] !== current) return null;
+        var target = browseTarget(idx, browseRows.length, browseCols, browsePrefix, dir);
+        if (target === null) return null;
+        if (target < 0) return false;
+        focusOn(browseRows[target]);
+        return true;
+    }
+
     /* Geometric next-element search by direction.  Returns true if focus
      * moved geometrically, false otherwise.
      *
@@ -164,9 +287,13 @@ var UI = (function () {
     var EDGE_SLACK = 8;   // px two neighbours' borders/shadows may overlap by
 
     function moveFocus(dir, noWrap) {
-        refreshFocusables();
+        ensureFocusables();
         if (!focusable.length) return false;
-        var current = document.querySelector('.focused') || focusable[focusIdx] || focusable[0];
+        var current = (focusedEl && focusable.indexOf(focusedEl) >= 0)
+            ? focusedEl
+            : (document.querySelector('.focused') || focusable[focusIdx] || focusable[0]);
+        var fast = browseFastMove(current, dir);
+        if (fast !== null) return fast;
         var cr = current.getBoundingClientRect();
         var vertical = dir === 'up' || dir === 'down';
 
@@ -239,10 +366,11 @@ var UI = (function () {
      * controls regardless of geometry (they're side-by-side, so moveFocus()'s
      * directional search wouldn't find them on Up/Down). */
     function moveFocusCyclic(delta) {
-        refreshFocusables();
+        ensureFocusables();
         if (!focusable.length) return;
-        var current = document.querySelector('.focused') ||
-                      focusable[focusIdx] || focusable[0];
+        var current = (focusedEl && focusable.indexOf(focusedEl) >= 0)
+            ? focusedEl
+            : (document.querySelector('.focused') || focusable[focusIdx] || focusable[0]);
         var i = focusable.indexOf(current);
         if (i < 0) i = 0;
         var next = focusable[(i + delta + focusable.length) % focusable.length];
@@ -264,10 +392,12 @@ var UI = (function () {
         focusOn:           focusOn,
         focusInList:       focusInList,
         centredScrollTop:  centredScrollTop,
+        browseTarget:      browseTarget,
         moveFocus:         moveFocus,
         moveFocusCyclic:   moveFocusCyclic,
         activateFocused:   activateFocused,
         refreshFocusables: refreshFocusables,
+        addBrowseRows:     addBrowseRows,
         toast:             toast,
         get currentView() { return currentView; }
     };
