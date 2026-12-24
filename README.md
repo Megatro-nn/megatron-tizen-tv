@@ -4,6 +4,8 @@
 
 Megatron started from an MIT-licensed Samsung Tizen TV player by [Patrick](https://github.com/PatrickSt1991) and adds a nicer way to browse a big USB drive.
 
+**Community:** join the [Megatron Discord](https://discord.gg/meAnDU92W9) for help, bug reports and feature requests.
+
 <p align="center">
   <img src="docs/screenshots/home-aurora.jpg" width="49%" alt="Home screen with the Aurora background">
   <img src="docs/screenshots/browse-fanart-progress.jpg" width="49%" alt="Large icons with watched percentages and fan art behind the folder">
@@ -134,6 +136,8 @@ Ideas:
 The app follows the TV's menu language, or *Settings → App language*. Every string lives in `tizen-app/i18n/<locale>.json`; `en.json` is the source and missing keys fall back to English. Arabic is complete for Megatron's new screens; other languages show the new strings in English until translated. Translations are welcome as pull requests.
 
 ## Support
+
+Questions, bug reports and feature requests: join the [Megatron Discord](https://discord.gg/meAnDU92W9).
 
 If Megatron is useful to you, you can support its development on Ko-fi: **[ko-fi.com/megatronazx](https://ko-fi.com/megatronazx)**
 
