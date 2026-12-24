@@ -4,7 +4,10 @@
 
 Megatron started from an MIT-licensed Samsung Tizen TV player by [Patrick](https://github.com/PatrickSt1991) and adds a nicer way to browse a big USB drive.
 
-**Community:** join the [Megatron Discord](https://discord.gg/meAnDU92W9) for help, bug reports and feature requests.
+<p align="center">
+  <a href="https://discord.gg/meAnDU92W9"><img src="docs/discord-banner.svg" width="49%" alt="Join the Megatron Discord"></a>
+  <a href="https://ko-fi.com/megatronazx"><img src="docs/screenshots/kofi-support.png" width="49%" alt="Support Megatron on Ko-fi"></a>
+</p>
 
 <p align="center">
   <img src="docs/screenshots/home-aurora.jpg" width="49%" alt="Home screen with the Aurora background">
@@ -138,6 +141,10 @@ The app follows the TV's menu language, or *Settings → App language*. Every st
 ## Support
 
 Questions, bug reports and feature requests: join the [Megatron Discord](https://discord.gg/meAnDU92W9).
+
+<p align="center">
+  <a href="https://discord.gg/meAnDU92W9"><img src="docs/discord-banner.svg" width="60%" alt="Join the Megatron Discord"></a>
+</p>
 
 If Megatron is useful to you, you can support its development on Ko-fi: **[ko-fi.com/megatronazx](https://ko-fi.com/megatronazx)**
 
